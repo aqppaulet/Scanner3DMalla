@@ -1,0 +1,111 @@
+{"kind":"deck","id":"pr/i7u8ik","name":"Deck"}
+{"kind":"layout","layoutId":"4ba81b97-13a3-4d54-ab90-28d3db56db0a","name":"Master","type":"master"}
+{"kind":"layout","layoutId":"9582e9e7-56ae-4f38-8810-5f356d48fe23","name":"Title Slide","type":"title"}
+{"kind":"slide","id":"sl/7d8ci3","slide":1,"title":"COMPUTACIÓN GRÁFICA · PROYECTO FINAL","textShapes":4}
+{"kind":"shape","id":"sh/wvydkfu1","slide":1,"name":"accent-rule","bbox":[42,150,120,8]}
+{"kind":"textbox","id":"sh/vupcbatg","slide":1,"name":"supertitle","text":"COMPUTACIÓN GRÁFICA · PROYECTO FINAL","textPreview":"COMPUTACIÓN GRÁFICA · PROYECTO FINAL","textChars":36,"textLines":1,"bbox":[42,42,780,48]}
+{"kind":"textbox","id":"sh/atgvi5cb","slide":1,"name":"cover-title","text":"Sistema de digitalización\ny edición de modelos 3D","textPreview":"Sistema de digitalización | y edición de modelos 3D","textChars":49,"textLines":2,"bbox":[42,190,1080,250]}
+{"kind":"textbox","id":"sh/9snu90bq","slide":1,"name":"cover-subtitle","text":"C++20 · OpenGL · Escaneo Shining 3D · 37 capturas reales","textPreview":"C++20 · OpenGL · Escaneo Shining 3D · 37 capturas reales","textChars":56,"textLines":1,"bbox":[42,500,1000,58]}
+{"kind":"textbox","id":"sh/8redgvu5","slide":1,"name":"cover-date","text":"Arequipa · 2026","textPreview":"Arequipa · 2026","textChars":15,"textLines":1,"bbox":[42,615,360,42]}
+{"kind":"notes","id":"nt/7d8ci3","slide":1,"text":""}
+{"kind":"slide","id":"sl/2jjlg8","slide":2,"title":"El proyecto cierra el ciclo físico → digital → editable","textShapes":5}
+{"kind":"textbox","id":"sh/54jul43y","slide":2,"name":"title-2","text":"El proyecto cierra el ciclo físico → digital → editable","textPreview":"El proyecto cierra el ciclo físico → digital → editable","textChars":55,"textLines":1,"bbox":[42,34,1196,112]}
+{"kind":"shape","id":"sh/i1sbap47","slide":2,"name":"column-rule-2-0","bbox":[42,258,88,6]}
+{"kind":"textbox","id":"sh/j21cjuls","slide":2,"name":"column-2-0","text":"Adquirir\nEl EinScan SP V2 captura posición y normal en 37 vistas registradas.","textPreview":"Adquirir | El EinScan SP V2 captura posición y normal en 37 vistas registradas.","textChars":77,"textLines":2,"bbox":[42,292,352,292]}
+{"kind":"shape","id":"sh/s7utgjmp","slide":2,"name":"column-rule-2-1","bbox":[453,258,88,6]}
+{"kind":"textbox","id":"sh/t83up43u","slide":2,"name":"column-2-1","text":"Reconstruir\nLas matrices RGE alinean 4.2 millones de puntos y la rejilla del sensor recupera la superficie.","textPreview":"Reconstruir | Las matrices RGE alinean 4.2 millones de puntos y la rejilla del sensor recupera la superficie.","textChars":107,"textLines":2,"bbox":[453,292,352,292]}
+{"kind":"shape","id":"sh/65cbe94j","slide":2,"name":"column-rule-2-2","bbox":[864,258,88,6]}
+{"kind":"textbox","id":"sh/76lcnel4","slide":2,"name":"column-2-2","text":"Editar\nEl editor OpenGL administra modelos, apariencia, CSG y escenas completas.","textPreview":"Editar | El editor OpenGL administra modelos, apariencia, CSG y escenas completas.","textChars":80,"textLines":2,"bbox":[864,292,352,292]}
+{"kind":"shape","id":"sh/gvudkjml","slide":2,"name":"source-2","bbox":[42,671,1080,22]}
+{"kind":"textbox","id":"sh/hwnuto36","slide":2,"name":"page-2","text":"2","textPreview":"2","textChars":1,"textLines":1,"bbox":[1184,663,54,25]}
+{"kind":"notes","id":"nt/2jjlg8","slide":2,"text":""}
+{"kind":"slide","id":"sl/q1abtf","slide":3,"title":"El escáner aporta precisión e interoperabilidad","textShapes":14}
+{"kind":"textbox","id":"sh/361k7q9c","slide":3,"name":"title-3","text":"El escáner aporta precisión e interoperabilidad","textPreview":"El escáner aporta precisión e interoperabilidad","textChars":47,"textLines":1,"bbox":[42,34,1196,112]}
+{"kind":"textbox","id":"sh/47a1gvax","slide":3,"name":"intro-3","text":"EinScan SP V2\nEscáner de luz blanca estructurada para captura fija. El proyecto usa ASC para la geometría y RGE para registro y topología.","textPreview":"EinScan SP V2 | Escáner de luz blanca estructurada para captura fija. El proyecto usa ASC para la geometría y RGE para registro y topología.","textChars":138,"textLines":2,"bbox":[42,195,550,340]}
+{"kind":"shape","id":"sh/583290ri","slide":3,"name":"check-3-0","bbox":[702,223,26,26]}
+{"kind":"textbox","id":"sh/q9cji583","slide":3,"name":"checkmark-3-0","text":"✓","textPreview":"✓","textChars":1,"textLines":1,"bbox":[704,224,22,22]}
+{"kind":"textbox","id":"sh/ralkbq9o","slide":3,"name":"item-3-0","text":"≤ 0.05 mm de precisión","textPreview":"≤ 0.05 mm de precisión","textChars":22,"textLines":1,"bbox":[750,220,470,54]}
+{"kind":"shape","id":"sh/sbu1kvq9","slide":3,"name":"check-3-1","bbox":[702,299,26,26]}
+{"kind":"textbox","id":"sh/dc32d0ru","slide":3,"name":"checkmark-3-1","text":"✓","textPreview":"✓","textChars":1,"textLines":1,"bbox":[704,300,22,22]}
+{"kind":"textbox","id":"sh/edcjm58f","slide":3,"name":"item-3-1","text":"0.17–0.20 mm entre puntos","textPreview":"0.17–0.20 mm entre puntos","textChars":25,"textLines":1,"bbox":[750,296,470,54]}
+{"kind":"shape","id":"sh/felkfa9k","slide":3,"name":"check-3-2","bbox":[702,375,26,26]}
+{"kind":"textbox","id":"sh/bmt83md0","slide":3,"name":"checkmark-3-2","text":"✓","textPreview":"✓","textChars":1,"textLines":1,"bbox":[704,376,22,22]}
+{"kind":"textbox","id":"sh/qlkruhcf","slide":3,"name":"item-3-2","text":"Exporta ASC, OBJ, STL y PLY","textPreview":"Exporta ASC, OBJ, STL y PLY","textChars":27,"textLines":1,"bbox":[750,372,470,54]}
+{"kind":"shape","id":"sh/xoba5wv6","slide":3,"name":"check-3-3","bbox":[702,451,26,26]}
+{"kind":"textbox","id":"sh/cn29wrul","slide":3,"name":"checkmark-3-3","text":"✓","textPreview":"✓","textChars":1,"textLines":1,"bbox":[704,452,22,22]}
+{"kind":"textbox","id":"sh/3i98z2do","slide":3,"name":"item-3-3","text":"37 capturas del objeto real","textPreview":"37 capturas del objeto real","textChars":27,"textLines":1,"bbox":[750,448,470,54]}
+{"kind":"shape","id":"sh/2h0rqhwj","slide":3,"name":"check-3-4","bbox":[702,527,26,26]}
+{"kind":"textbox","id":"sh/pkrq1cvu","slide":3,"name":"checkmark-3-4","text":"✓","textPreview":"✓","textChars":1,"textLines":1,"bbox":[704,528,22,22]}
+{"kind":"textbox","id":"sh/oji9s7e9","slide":3,"name":"item-3-4","text":"4,245,781 muestras válidas","textPreview":"4,245,781 muestras válidas","textChars":26,"textLines":1,"bbox":[750,524,470,54]}
+{"kind":"textbox","id":"sh/7edsb6d8","slide":3,"name":"source-3","text":"Fuente: ficha oficial SHINING 3D EinScan SE/SP V2.","textPreview":"Fuente: ficha oficial SHINING 3D EinScan SE/SP V2.","textChars":50,"textLines":1,"bbox":[42,671,1080,22]}
+{"kind":"textbox","id":"sh/md4r21cn","slide":3,"name":"page-3","text":"3","textPreview":"3","textChars":1,"textLines":1,"bbox":[1184,663,54,25]}
+{"kind":"notes","id":"nt/q1abtf","slide":3,"text":""}
+{"kind":"slide","id":"sl/98bcw8","slide":4,"title":"La canalización convierte datos crudos en escena","textShapes":8}
+{"kind":"textbox","id":"sh/pwz69gzu","slide":4,"name":"title-4","text":"La canalización convierte datos crudos en escena","textPreview":"La canalización convierte datos crudos en escena","textChars":48,"textLines":1,"bbox":[42,34,1196,112]}
+{"kind":"shape","id":"sh/2t8ny1g3","slide":4,"name":"timeline-4","bbox":[42,344,1190,0.03]}
+{"kind":"shape","id":"sh/3uho76ho","slide":4,"name":"node-4-0","bbox":[42,336,18,18]}
+{"kind":"textbox","id":"sh/grq5wryd","slide":4,"name":"stage-label-4-0","text":"01 · CAPTURA","textPreview":"01 · CAPTURA","textChars":12,"textLines":1,"bbox":[42,280,260,38]}
+{"kind":"textbox","id":"sh/1sz65wzi","slide":4,"name":"stage-body-4-0","text":"Registrar\nCada matriz 4×4 lleva puntos y normales locales al sistema común.","textPreview":"Registrar | Cada matriz 4×4 lleva puntos y normales locales al sistema común.","textChars":75,"textLines":2,"bbox":[42,390,332,190]}
+{"kind":"shape","id":"sh/e58nu1g7","slide":4,"name":"node-4-1","bbox":[452,336,18,18]}
+{"kind":"textbox","id":"sh/fqho36hs","slide":4,"name":"stage-label-4-1","text":"02 · MALLA","textPreview":"02 · MALLA","textChars":10,"textLines":1,"bbox":[452,280,260,38]}
+{"kind":"textbox","id":"sh/s365sry1","slide":4,"name":"stage-body-4-1","text":"Triangular\nLa tabla de píxeles une vecinos, descarta saltos y elimina el fondo radial.","textPreview":"Triangular | La tabla de píxeles une vecinos, descarta saltos y elimina el fondo radial.","textChars":86,"textLines":2,"bbox":[452,390,332,190]}
+{"kind":"shape","id":"sh/t4f61wzm","slide":4,"name":"node-4-2","bbox":[862,336,18,18]}
+{"kind":"textbox","id":"sh/14nm5o32","slide":4,"name":"stage-label-4-2","text":"03 · EDITOR","textPreview":"03 · EDITOR","textChars":11,"textLines":1,"bbox":[862,280,260,38]}
+{"kind":"textbox","id":"sh/03e5cj2h","slide":4,"name":"stage-body-4-2","text":"Demostrar\nCarga, selección, TRS, iluminación, texturas, CSG y persistencia.","textPreview":"Demostrar | Carga, selección, TRS, iluminación, texturas, CSG y persistencia.","textChars":75,"textLines":2,"bbox":[862,390,332,190]}
+{"kind":"shape","id":"sh/z2543elw","slide":4,"name":"source-4","bbox":[42,671,1080,22]}
+{"kind":"textbox","id":"sh/e1w3a9kr","slide":4,"name":"page-4","text":"4","textPreview":"4","textChars":1,"textLines":1,"bbox":[1184,663,54,25]}
+{"kind":"notes","id":"nt/98bcw8","slide":4,"text":""}
+{"kind":"slide","id":"sl/2nc7yf","slide":5,"title":"El registro RGE recupera la forma real","textShapes":3}
+{"kind":"textbox","id":"sh/dcf65snm","slide":5,"name":"title-5","text":"El registro RGE recupera la forma real","textPreview":"El registro RGE recupera la forma real","textChars":38,"textLines":1,"bbox":[42,34,1196,112]}
+{"kind":"textbox","id":"sh/q94nad4b","slide":5,"name":"result-copy","text":"Reconstrucción de alta resolución\nLas 37 matrices alinean las tomas. La rejilla ordenada forma triángulos entre píxeles vecinos y el recorte radial elimina la mesa.\n295,239 vértices\n519,686 caras\nOBJ de 61.6 MB","textPreview":"Reconstrucción de alta resolución | Las 37 matrices alinean las tomas. La rejilla ordenada forma triángulos entre píxeles vecinos y el re...","textChars":210,"textLines":5,"bbox":[42,205,430,380]}
+{"kind":"shape","id":"sh/rado3i5w","slide":5,"name":"result-image-backing","bbox":[500,165,738,460]}
+{"kind":"shape","id":"sh/0z65g7md","slide":5,"name":"source-5","bbox":[42,671,1080,22]}
+{"kind":"textbox","id":"sh/10f69sny","slide":5,"name":"page-5","text":"5","textPreview":"5","textChars":1,"textLines":1,"bbox":[1184,663,54,25]}
+{"kind":"image","id":"im/vu9sbyps","slide":5,"name":"","alt":"Tres vistas de la malla reconstruida a partir de las 37 capturas RGE registradas","bbox":[510,175,718,440]}
+{"kind":"notes","id":"nt/2nc7yf","slide":5,"text":""}
+{"kind":"slide","id":"sl/n0ri0g","slide":6,"title":"La arquitectura separa geometría, escena y render","textShapes":5}
+{"kind":"textbox","id":"sh/wvu98vut","slide":6,"name":"title-6","text":"La arquitectura separa geometría, escena y render","textPreview":"La arquitectura separa geometría, escena y render","textChars":49,"textLines":1,"bbox":[42,34,1196,112]}
+{"kind":"shape","id":"sh/bulszqd8","slide":6,"name":"column-rule-6-0","bbox":[42,258,88,6]}
+{"kind":"textbox","id":"sh/atcr6lc3","slide":6,"name":"column-6-0","text":"Núcleo geométrico\nMath, Mesh, ModelIO y Voxel son independientes de OpenGL y reutilizables por la CLI.","textPreview":"Núcleo geométrico | Math, Mesh, ModelIO y Voxel son independientes de OpenGL y reutilizables por la CLI.","textChars":102,"textLines":2,"bbox":[42,292,352,292]}
+{"kind":"shape","id":"sh/lkna5kvq","slide":6,"name":"column-rule-6-1","bbox":[453,258,88,6]}
+{"kind":"textbox","id":"sh/kzetcfu5","slide":6,"name":"column-6-1","text":"Modelo de escena\nScene y SceneIO controlan objetos, materiales, transformaciones y recursos.","textPreview":"Modelo de escena | Scene y SceneIO controlan objetos, materiales, transformaciones y recursos.","textChars":92,"textLines":2,"bbox":[453,292,352,292]}
+{"kind":"shape","id":"sh/jy5s3adk","slide":6,"name":"column-rule-6-2","bbox":[864,258,88,6]}
+{"kind":"textbox","id":"sh/yxwra5cz","slide":6,"name":"column-6-2","text":"Interfaz OpenGL\nEditorApp, Camera, Renderer y Texture implementan interacción y visualización.","textPreview":"Interfaz OpenGL | EditorApp, Camera, Renderer y Texture implementan interacción y visualización.","textChars":94,"textLines":2,"bbox":[864,292,352,292]}
+{"kind":"shape","id":"sh/1ojatgv6","slide":6,"name":"source-6","bbox":[42,671,1080,22]}
+{"kind":"textbox","id":"sh/03a90bel","slide":6,"name":"page-6","text":"6","textPreview":"6","textChars":1,"textLines":1,"bbox":[1184,663,54,25]}
+{"kind":"notes","id":"nt/n0ri0g","slide":6,"text":""}
+{"kind":"slide","id":"sl/rtjkoo","slide":7,"title":"El editor integra manipulación, apariencia y gestión","textShapes":6}
+{"kind":"textbox","id":"sh/fipkfydk","slide":7,"name":"title-7","text":"El editor integra manipulación, apariencia y gestión","textPreview":"El editor integra manipulación, apariencia y gestión","textChars":52,"textLines":1,"bbox":[42,34,1196,112]}
+{"kind":"shape","id":"sh/gjy1o3e5","slide":7,"name":"column-rule-7-0","bbox":[42,258,88,6]}
+{"kind":"textbox","id":"sh/hk72h8vq","slide":7,"name":"column-7-0","text":"Manipular\nSelección por clic, cámara libre, perspectiva, gizmo y matrices homogéneas TRS.","textPreview":"Manipular | Selección por clic, cámara libre, perspectiva, gizmo y matrices homogéneas TRS.","textChars":89,"textLines":2,"bbox":[42,292,352,292]}
+{"kind":"shape","id":"sh/6dwjitwn","slide":7,"name":"column-rule-7-1","bbox":[453,258,88,6]}
+{"kind":"textbox","id":"sh/7e5kbex8","slide":7,"name":"column-7-1","text":"Visualizar\nLuz ambiente/difusa/especular, materiales, texturas, sólido, wireframe y puntos.","textPreview":"Visualizar | Luz ambiente/difusa/especular, materiales, texturas, sólido, wireframe y puntos.","textChars":91,"textLines":2,"bbox":[453,292,352,292]}
+{"kind":"shape","id":"sh/sfe1kjet","slide":7,"name":"column-rule-7-2","bbox":[864,258,88,6]}
+{"kind":"textbox","id":"sh/tgn2dove","slide":7,"name":"column-7-2","text":"Gestionar\nAgregar, eliminar, duplicar, exportar, animar y administrar múltiples objetos.","textPreview":"Gestionar | Agregar, eliminar, duplicar, exportar, animar y administrar múltiples objetos.","textChars":88,"textLines":2,"bbox":[864,292,352,292]}
+{"kind":"textbox","id":"sh/ipcje9wr","slide":7,"name":"source-7","text":"OpenGL: Khronos Reference Pages. Ventana y eventos: FreeGLUT.","textPreview":"OpenGL: Khronos Reference Pages. Ventana y eventos: FreeGLUT.","textChars":61,"textLines":1,"bbox":[42,671,1080,22]}
+{"kind":"textbox","id":"sh/jql07exc","slide":7,"name":"page-7","text":"7","textPreview":"7","textChars":1,"textLines":1,"bbox":[1184,663,54,25]}
+{"kind":"notes","id":"nt/rtjkoo","slide":7,"text":""}
+{"kind":"slide","id":"sl/ioazzh","slide":8,"title":"El CSG voxelizado completa la edición geométrica","textShapes":6}
+{"kind":"textbox","id":"sh/5svep07q","slide":8,"name":"title-8","text":"El CSG voxelizado completa la edición geométrica","textPreview":"El CSG voxelizado completa la edición geométrica","textChars":48,"textLines":1,"bbox":[42,34,1196,112]}
+{"kind":"textbox","id":"sh/ip4fu5of","slide":8,"name":"metrics-intro","text":"La escena también persiste cámara, materiales, texturas, transformaciones y recursos OBJ en un paquete autocontenido.","textPreview":"La escena también persiste cámara, materiales, texturas, transformaciones y recursos OBJ en un paquete autocontenido.","textChars":117,"textLines":1,"bbox":[42,145,1120,82]}
+{"kind":"shape","id":"sh/jqdwnqpk","slide":8,"name":"metric-card-0","bbox":[42,290,375,300]}
+{"kind":"textbox","id":"sh/svmxkf6h","slide":8,"name":"metric-copy-0","text":"UNIÓN\nA ∪ B\nCombina los volúmenes de dos mallas.","textPreview":"UNIÓN | A ∪ B | Combina los volúmenes de dos mallas.","textChars":48,"textLines":3,"bbox":[72,325,315,220]}
+{"kind":"shape","id":"sh/twfetk72","slide":8,"name":"metric-card-1","bbox":[453,290,375,300]}
+{"kind":"textbox","id":"sh/6t4fi5ob","slide":8,"name":"metric-copy-1","text":"INTERSECCIÓN\nA ∩ B\nConserva únicamente el volumen compartido.","textPreview":"INTERSECCIÓN | A ∩ B | Conserva únicamente el volumen compartido.","textChars":61,"textLines":3,"bbox":[483,325,315,220]}
+{"kind":"shape","id":"sh/7udwrapw","slide":8,"name":"metric-card-2","bbox":[864,290,375,300]}
+{"kind":"textbox","id":"sh/gz6xof6d","slide":8,"name":"metric-copy-2","text":"DIFERENCIA\nA − B\nSustrae el segundo sólido del primero.","textPreview":"DIFERENCIA | A − B | Sustrae el segundo sólido del primero.","textChars":55,"textLines":3,"bbox":[894,325,315,220]}
+{"kind":"shape","id":"sh/hkfyxkny","slide":8,"name":"source-8","bbox":[42,671,1080,22]}
+{"kind":"textbox","id":"sh/twnedkjy","slide":8,"name":"page-8","text":"8","textPreview":"8","textChars":1,"textLines":1,"bbox":[1184,663,54,25]}
+{"kind":"notes","id":"nt/ioazzh","slide":8,"text":""}
+{"kind":"slide","id":"sl/m4e002","slide":9,"title":"Cada requisito tiene una ruta de demostración","textShapes":4}
+{"kind":"textbox","id":"sh/wbet8v2p","slide":9,"name":"title-9","text":"Cada requisito tiene una ruta de demostración","textPreview":"Cada requisito tiene una ruta de demostración","textChars":45,"textLines":1,"bbox":[42,34,1196,112]}
+{"kind":"textbox","id":"sh/valszq14","slide":9,"name":"table-intro","text":"La matriz conecta el enunciado con una implementación concreta y un control reproducible.","textPreview":"La matriz conecta el enunciado con una implementación concreta y un control reproducible.","textChars":89,"textLines":1,"bbox":[42,128,1160,54]}
+{"kind":"textbox","id":"sh/983axgje","slide":9,"name":"source-9","text":"Fuente: Proyecto.pdf y verificación local del código.","textPreview":"Fuente: Proyecto.pdf y verificación local del código.","textChars":53,"textLines":1,"bbox":[42,671,1080,22]}
+{"kind":"textbox","id":"sh/87ut4b2t","slide":9,"name":"page-9","text":"9","textPreview":"9","textChars":1,"textLines":1,"bbox":[1184,663,54,25]}
+{"kind":"table","id":"tb/zm9grmtg","slide":9,"name":"compliance-table","rows":9,"cols":5,"preview":"Bloque del enunciado | Implementación | Evidencia | Acceso | Estado","bbox":[42,200,1196,430]}
+{"kind":"notes","id":"nt/m4e002","slide":9,"text":""}
+{"kind":"slide","id":"sl/lbjknv","slide":10,"title":"RESULTADO","textShapes":3}
+{"kind":"textbox","id":"sh/pgjm54vq","slide":10,"name":"close-label","text":"RESULTADO","textPreview":"RESULTADO","textChars":9,"textLines":1,"bbox":[42,42,220,46]}
+{"kind":"textbox","id":"sh/2ds3u9wz","slide":10,"name":"close-title","text":"Un flujo reproducible,\neditable y demostrable","textPreview":"Un flujo reproducible, | editable y demostrable","textChars":45,"textLines":2,"bbox":[42,175,1000,270]}
+{"kind":"textbox","id":"sh/3e143edk","slide":10,"name":"close-proof","text":"37 matrices de registro aplicadas\n4,245,781 puntos procesados\nCompilación y pruebas automáticas aprobadas","textPreview":"37 matrices de registro aplicadas | 4,245,781 puntos procesados | Compilación y pruebas automáticas aprobadas","textChars":105,"textLines":3,"bbox":[42,505,760,130]}
+{"kind":"notes","id":"nt/lbjknv","slide":10,"text":""}

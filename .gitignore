@@ -1,0 +1,10 @@
+/build/
+/tmp/
+/test_artifacts/
+/Shining3DStudio.exe
+/scan_reconstruct.exe
+/libfreeglut.dll
+/assets/raw_scans/*.asc
+/assets/raw_scans/*.rge
+/output/
+*.scene3d_assets/
