@@ -36,6 +36,51 @@ struct Accumulator {
     std::uint32_t count=0;
 };
 
+struct WeldAccumulator {
+    Vec3 position{};
+    Vec3 normal{};
+    std::uint32_t count=0;
+    int lastCapture=-1;
+    int scanSupport=0;
+};
+
+struct TriangleKey {
+    std::array<std::uint32_t,3> index{};
+    bool operator==(const TriangleKey&) const = default;
+};
+
+struct TriangleKeyHash {
+    std::size_t operator()(const TriangleKey& key) const noexcept {
+        return static_cast<std::size_t>(
+            (key.index[0]*73856093u)^(key.index[1]*19349663u)^(key.index[2]*83492791u));
+    }
+};
+
+class DisjointSet {
+public:
+    explicit DisjointSet(std::size_t size):parent_(size),rank_(size,0) {
+        for (std::size_t i=0;i<size;++i) parent_[i]=static_cast<std::uint32_t>(i);
+    }
+
+    std::uint32_t find(std::uint32_t value) {
+        auto& parent=parent_[value];
+        if (parent!=value) parent=find(parent);
+        return parent;
+    }
+
+    void unite(std::uint32_t a,std::uint32_t b) {
+        a=find(a); b=find(b);
+        if (a==b) return;
+        if (rank_[a]<rank_[b]) std::swap(a,b);
+        parent_[b]=a;
+        if (rank_[a]==rank_[b]) ++rank_[a];
+    }
+
+private:
+    std::vector<std::uint32_t> parent_;
+    std::vector<std::uint8_t> rank_;
+};
+
 using RegistrationMap=std::unordered_map<int,Mat4>;
 
 bool loadRegistrationFile(const std::filesystem::path& file,
@@ -217,6 +262,351 @@ BoolGrid voxelizeSolid(const SceneObject& object, Vec3 origin, int nx,int ny,int
     return g;
 }
 
+void compactReferencedVertices(Mesh& mesh,std::vector<int>* captureByVertex=nullptr) {
+    std::vector<std::uint32_t> remap(mesh.vertices.size(),
+                                     std::numeric_limits<std::uint32_t>::max());
+    std::vector<Vertex> compact;
+    compact.reserve(mesh.vertices.size());
+    std::vector<int> compactCaptures;
+    if (captureByVertex) compactCaptures.reserve(mesh.vertices.size());
+    for (auto& index:mesh.indices) {
+        auto& mapped=remap[index];
+        if (mapped==std::numeric_limits<std::uint32_t>::max()) {
+            mapped=static_cast<std::uint32_t>(compact.size());
+            compact.push_back(mesh.vertices[index]);
+            if (captureByVertex) compactCaptures.push_back((*captureByVertex)[index]);
+        }
+        index=mapped;
+    }
+    mesh.vertices.swap(compact);
+    if (captureByVertex) captureByVertex->swap(compactCaptures);
+}
+
+struct DetailRegionContext {
+    bool enabled=false;
+    Vec3 center{};
+    Mat4 rotation=Mat4::identity();
+    float thresholdY=0.0f;
+
+    bool contains(Vec3 position) const {
+        if (!enabled) return false;
+        return transformVector(rotation,position-center).y>=thresholdY;
+    }
+};
+
+DetailRegionContext makeDetailRegion(const Mesh& mesh,
+                                     const OrderedReconstructionOptions& options) {
+    DetailRegionContext region;
+    if (!options.detailRegionEnabled||!mesh.bounds.valid()) return region;
+    region.enabled=true;
+    region.center=mesh.bounds.center();
+    region.rotation=Mat4::rotationX(options.rotateXDegrees);
+    AABB oriented;
+    for (int i=0;i<8;++i) {
+        const Vec3 corner{
+            (i&1)?mesh.bounds.upper.x:mesh.bounds.lower.x,
+            (i&2)?mesh.bounds.upper.y:mesh.bounds.lower.y,
+            (i&4)?mesh.bounds.upper.z:mesh.bounds.lower.z
+        };
+        oriented.expand(transformVector(region.rotation,corner-region.center));
+    }
+    region.thresholdY=oriented.lower.y+
+        oriented.size().y*std::clamp(options.detailTopFraction,0.0f,1.0f);
+    return region;
+}
+
+void filterRegionalEdges(Mesh& mesh,std::vector<int>& captureByVertex,
+                         const OrderedReconstructionOptions& options,
+                         const DetailRegionContext& region,
+                         ProgressCallback progress) {
+    if (!region.enabled) return;
+    if (progress) progress("Aplicando triangulación detallada en cabeza y cabello");
+    const float bodyLimitSquared=options.maximumEdgeLength*options.maximumEdgeLength;
+    const float detailLimitSquared=
+        options.detailMaximumEdgeLength*options.detailMaximumEdgeLength;
+    std::vector<std::uint32_t> filtered;
+    filtered.reserve(mesh.indices.size());
+    for (std::size_t i=0;i+2<mesh.indices.size();i+=3) {
+        const auto a=mesh.indices[i],b=mesh.indices[i+1],c=mesh.indices[i+2];
+        const int detailVotes=static_cast<int>(region.contains(mesh.vertices[a].position))+
+                              static_cast<int>(region.contains(mesh.vertices[b].position))+
+                              static_cast<int>(region.contains(mesh.vertices[c].position));
+        const float limitSquared=detailVotes>=2?detailLimitSquared:bodyLimitSquared;
+        const Vec3 pa=mesh.vertices[a].position;
+        const Vec3 pb=mesh.vertices[b].position;
+        const Vec3 pc=mesh.vertices[c].position;
+        if (lengthSquared(pb-pa)>limitSquared||
+            lengthSquared(pc-pa)>limitSquared||
+            lengthSquared(pc-pb)>limitSquared) continue;
+        filtered.insert(filtered.end(),{a,b,c});
+    }
+    mesh.indices.swap(filtered);
+    compactReferencedVertices(mesh,&captureByVertex);
+}
+
+bool fuseOrderedSurface(Mesh& mesh,const std::vector<int>& captureByVertex,
+                        const OrderedReconstructionOptions& options,
+                        std::string& error,ProgressCallback progress) {
+    if (options.weldDistance<=0.0f) return true;
+    if (captureByVertex.size()!=mesh.vertices.size()) {
+        error="No coincide la información de captura con los vértices RGE.";
+        return false;
+    }
+    if (progress) progress("Fusionando superficies repetidas de las capturas");
+
+    std::unordered_map<IVec3,std::uint32_t,IVec3Hash> cellMap;
+    cellMap.reserve(mesh.vertices.size());
+    std::vector<WeldAccumulator> cells;
+    cells.reserve(mesh.vertices.size()/2);
+    std::vector<std::uint32_t> remap(mesh.vertices.size());
+    const float inverse=1.0f/options.weldDistance;
+    for (std::size_t i=0;i<mesh.vertices.size();++i) {
+        const Vec3 position=mesh.vertices[i].position;
+        const IVec3 key{
+            static_cast<int>(std::lround(position.x*inverse)),
+            static_cast<int>(std::lround(position.y*inverse)),
+            static_cast<int>(std::lround(position.z*inverse))
+        };
+        auto [it,inserted]=cellMap.try_emplace(key,static_cast<std::uint32_t>(cells.size()));
+        if (inserted) cells.push_back({});
+        const std::uint32_t cellIndex=it->second;
+        auto& cell=cells[cellIndex];
+        cell.position+=position;
+        cell.normal+=mesh.vertices[i].normal;
+        ++cell.count;
+        if (cell.lastCapture!=captureByVertex[i]) {
+            cell.lastCapture=captureByVertex[i];
+            ++cell.scanSupport;
+        }
+        remap[i]=cellIndex;
+    }
+
+    std::vector<Vertex> fusedVertices;
+    fusedVertices.reserve(cells.size());
+    for (const auto& cell:cells) {
+        fusedVertices.push_back({
+            cell.position/static_cast<float>(cell.count),
+            normalize(cell.normal),
+            {}
+        });
+    }
+
+    std::vector<std::uint32_t> fusedIndices;
+    fusedIndices.reserve(mesh.indices.size());
+    std::unordered_set<TriangleKey,TriangleKeyHash> uniqueFaces;
+    uniqueFaces.reserve(mesh.faceCount());
+    for (std::size_t i=0;i+2<mesh.indices.size();i+=3) {
+        std::uint32_t a=remap[mesh.indices[i]];
+        std::uint32_t b=remap[mesh.indices[i+1]];
+        std::uint32_t c=remap[mesh.indices[i+2]];
+        if (a==b||a==c||b==c) continue;
+        if (options.minimumScanSupport>1) {
+            const int supported=static_cast<int>(cells[a].scanSupport>=options.minimumScanSupport)+
+                                static_cast<int>(cells[b].scanSupport>=options.minimumScanSupport)+
+                                static_cast<int>(cells[c].scanSupport>=options.minimumScanSupport);
+            if (supported<2) continue;
+        }
+        TriangleKey key{{a,b,c}};
+        std::sort(key.index.begin(),key.index.end());
+        if (!uniqueFaces.insert(key).second) continue;
+        const Vec3 geometric=cross(fusedVertices[b].position-fusedVertices[a].position,
+                                   fusedVertices[c].position-fusedVertices[a].position);
+        if (lengthSquared(geometric)<1e-12f) continue;
+        const Vec3 expected=fusedVertices[a].normal+fusedVertices[b].normal+fusedVertices[c].normal;
+        if (dot(geometric,expected)<0.0f) std::swap(b,c);
+        fusedIndices.insert(fusedIndices.end(),{a,b,c});
+    }
+    if (fusedIndices.empty()) {
+        error="La fusión eliminó todas las caras; reduzca --min-support o --weld.";
+        return false;
+    }
+    mesh.vertices.swap(fusedVertices);
+    mesh.indices.swap(fusedIndices);
+    compactReferencedVertices(mesh);
+    if (progress) {
+        progress("Superficie fusionada: "+std::to_string(mesh.vertices.size())+
+                 " vértices, "+std::to_string(mesh.faceCount())+" caras");
+    }
+    return true;
+}
+
+bool filterConnectedComponents(Mesh& mesh,const OrderedReconstructionOptions& options,
+                               const DetailRegionContext& region,
+                               std::string& error,ProgressCallback progress) {
+    if (!options.keepLargestComponent&&options.minimumComponentFaces==0) return true;
+    if (progress) progress("Eliminando fragmentos desconectados y ruido");
+    DisjointSet components(mesh.vertices.size());
+    for (std::size_t i=0;i+2<mesh.indices.size();i+=3) {
+        components.unite(mesh.indices[i],mesh.indices[i+1]);
+        components.unite(mesh.indices[i],mesh.indices[i+2]);
+    }
+    std::unordered_map<std::uint32_t,std::size_t> faceCounts;
+    std::unordered_map<std::uint32_t,bool> detailComponents;
+    faceCounts.reserve(mesh.vertices.size()/4);
+    detailComponents.reserve(mesh.vertices.size()/4);
+    for (std::size_t i=0;i+2<mesh.indices.size();i+=3) {
+        const std::uint32_t root=components.find(mesh.indices[i]);
+        ++faceCounts[root];
+        if (region.enabled&&
+            (region.contains(mesh.vertices[mesh.indices[i]].position)||
+             region.contains(mesh.vertices[mesh.indices[i+1]].position)||
+             region.contains(mesh.vertices[mesh.indices[i+2]].position)))
+            detailComponents[root]=true;
+    }
+
+    std::uint32_t largestRoot=0;
+    std::size_t largestCount=0;
+    for (const auto& [root,count]:faceCounts)
+        if (count>largestCount) { largestRoot=root; largestCount=count; }
+
+    std::vector<std::uint32_t> filtered;
+    filtered.reserve(mesh.indices.size());
+    for (std::size_t i=0;i+2<mesh.indices.size();i+=3) {
+        const std::uint32_t root=components.find(mesh.indices[i]);
+        const std::size_t minimum=region.enabled&&detailComponents[root]
+            ? options.detailMinimumComponentFaces
+            : options.minimumComponentFaces;
+        const bool keep=options.keepLargestComponent
+            ? root==largestRoot
+            : faceCounts[root]>=minimum;
+        if (keep) filtered.insert(filtered.end(),
+                                  {mesh.indices[i],mesh.indices[i+1],mesh.indices[i+2]});
+    }
+    if (filtered.empty()) {
+        error="La limpieza eliminó todos los componentes de la malla.";
+        return false;
+    }
+    mesh.indices.swap(filtered);
+    compactReferencedVertices(mesh);
+    if (progress) {
+        progress("Componente conservado: "+std::to_string(mesh.vertices.size())+
+                 " vértices, "+std::to_string(mesh.faceCount())+" caras");
+    }
+    return true;
+}
+
+void fillDetailHoles(Mesh& mesh,const DetailRegionContext& region,int maximumEdges,
+                     ProgressCallback progress) {
+    if (!region.enabled||maximumEdges<3||mesh.indices.empty()) return;
+    maximumEdges=std::clamp(maximumEdges,3,96);
+    if (progress) progress("Cerrando huecos pequeños en cabeza y cabello");
+
+    auto edgeKey=[](std::uint32_t a,std::uint32_t b) {
+        if (a>b) std::swap(a,b);
+        return (static_cast<std::uint64_t>(a)<<32)|b;
+    };
+    std::unordered_map<std::uint64_t,std::uint8_t> edgeCounts;
+    edgeCounts.reserve(mesh.indices.size());
+    auto countEdge=[&](std::uint32_t a,std::uint32_t b) {
+        auto& count=edgeCounts[edgeKey(a,b)];
+        if (count<2) ++count;
+    };
+    for (std::size_t i=0;i+2<mesh.indices.size();i+=3) {
+        const auto a=mesh.indices[i],b=mesh.indices[i+1],c=mesh.indices[i+2];
+        countEdge(a,b); countEdge(b,c); countEdge(c,a);
+    }
+
+    std::vector<std::vector<std::uint32_t>> boundary(mesh.vertices.size());
+    for (const auto& [key,count]:edgeCounts) {
+        if (count!=1) continue;
+        const auto a=static_cast<std::uint32_t>(key>>32);
+        const auto b=static_cast<std::uint32_t>(key);
+        boundary[a].push_back(b);
+        boundary[b].push_back(a);
+    }
+    std::unordered_set<std::uint64_t> visited;
+    visited.reserve(edgeCounts.size()/3);
+    std::vector<std::uint32_t> newFaces;
+    std::size_t holesFilled=0;
+    for (const auto& [initialKey,count]:edgeCounts) {
+        if (count!=1||visited.contains(initialKey)) continue;
+        const auto start=static_cast<std::uint32_t>(initialKey>>32);
+        auto previous=start;
+        auto current=static_cast<std::uint32_t>(initialKey);
+        std::vector<std::uint32_t> loop{start};
+        visited.insert(initialKey);
+        bool closed=false;
+        while (loop.size()<=static_cast<std::size_t>(maximumEdges)) {
+            if (current==start) { closed=true; break; }
+            loop.push_back(current);
+            if (boundary[current].size()!=2) break;
+            const auto next=boundary[current][0]==previous
+                ? boundary[current][1]
+                : boundary[current][0];
+            const auto nextKey=edgeKey(current,next);
+            if (visited.contains(nextKey)&&next!=start) break;
+            visited.insert(nextKey);
+            previous=current;
+            current=next;
+        }
+        if (!closed||loop.size()<3||
+            loop.size()>static_cast<std::size_t>(maximumEdges)) continue;
+        std::size_t detailCount=0;
+        Vec3 center{},normal{};
+        for (const auto index:loop) {
+            center+=mesh.vertices[index].position;
+            normal+=mesh.vertices[index].normal;
+            if (region.contains(mesh.vertices[index].position)) ++detailCount;
+        }
+        if (detailCount*2<loop.size()) continue;
+        center=center/static_cast<float>(loop.size());
+        normal=normalize(normal);
+        const auto centerIndex=static_cast<std::uint32_t>(mesh.vertices.size());
+        mesh.vertices.push_back({center,normal,{}});
+        for (std::size_t i=0;i<loop.size();++i) {
+            std::uint32_t a=loop[i];
+            std::uint32_t b=loop[(i+1)%loop.size()];
+            const Vec3 geometric=cross(mesh.vertices[b].position-mesh.vertices[a].position,
+                                       center-mesh.vertices[a].position);
+            const Vec3 expected=mesh.vertices[a].normal+mesh.vertices[b].normal+normal;
+            if (dot(geometric,expected)<0.0f) std::swap(a,b);
+            newFaces.insert(newFaces.end(),{a,b,centerIndex});
+        }
+        ++holesFilled;
+    }
+    mesh.indices.insert(mesh.indices.end(),newFaces.begin(),newFaces.end());
+    if (progress)
+        progress("Huecos regionales cerrados: "+std::to_string(holesFilled));
+}
+
+void smoothSurface(Mesh& mesh,int iterations,const DetailRegionContext& region,
+                   float detailScale,ProgressCallback progress) {
+    if (iterations<=0||mesh.vertices.empty()) return;
+    if (progress) progress("Suavizando la superficie sin reducir su volumen");
+    std::vector<std::vector<std::uint32_t>> neighbors(mesh.vertices.size());
+    auto connect=[&](std::uint32_t a,std::uint32_t b) {
+        neighbors[a].push_back(b); neighbors[b].push_back(a);
+    };
+    for (std::size_t i=0;i+2<mesh.indices.size();i+=3) {
+        const auto a=mesh.indices[i],b=mesh.indices[i+1],c=mesh.indices[i+2];
+        connect(a,b); connect(b,c); connect(c,a);
+    }
+    for (auto& list:neighbors) {
+        std::sort(list.begin(),list.end());
+        list.erase(std::unique(list.begin(),list.end()),list.end());
+    }
+    auto pass=[&](float factor) {
+        std::vector<Vec3> next(mesh.vertices.size());
+        for (std::size_t i=0;i<mesh.vertices.size();++i) {
+            if (neighbors[i].size()<3) { next[i]=mesh.vertices[i].position; continue; }
+            Vec3 average{};
+            for (const auto neighbor:neighbors[i]) average+=mesh.vertices[neighbor].position;
+            average=average/static_cast<float>(neighbors[i].size());
+            const float localFactor=region.contains(mesh.vertices[i].position)
+                ? factor*detailScale
+                : factor;
+            next[i]=mesh.vertices[i].position+
+                    (average-mesh.vertices[i].position)*localFactor;
+        }
+        for (std::size_t i=0;i<mesh.vertices.size();++i) mesh.vertices[i].position=next[i];
+    };
+    iterations=std::clamp(iterations,0,20);
+    for (int i=0;i<iterations;++i) {
+        pass(0.34f);
+        pass(-0.35f);
+    }
+}
+
 } // namespace
 
 MeshPtr reconstructASC(const std::vector<std::filesystem::path>& files,
@@ -294,10 +684,32 @@ MeshPtr reconstructRGE(const std::vector<std::filesystem::path>& files,
     if (files.empty()) { error="No se encontraron archivos RGE."; return {}; }
     if (options.pixelStride<1) { error="El stride de píxel debe ser positivo."; return {}; }
     if (options.maximumEdgeLength<=0.0f) { error="La longitud máxima de arista debe ser positiva."; return {}; }
-
+    if (options.weldDistance<0.0f) { error="La distancia de fusión no puede ser negativa."; return {}; }
+    if (options.minimumScanSupport<1) { error="El soporte mínimo debe ser al menos uno."; return {}; }
+    if (options.minimumScanSupport>1&&options.weldDistance<=0.0f) {
+        error="--min-support requiere una distancia positiva en --weld."; return {};
+    }
+    if (options.smoothingIterations<0) { error="Las iteraciones de suavizado no pueden ser negativas."; return {}; }
+    if (options.detailRegionEnabled&&
+        (options.detailTopFraction<0.0f||options.detailTopFraction>1.0f)) {
+        error="--detail-top debe estar entre 0 y 1."; return {};
+    }
+    if (options.detailRegionEnabled&&options.detailMaximumEdgeLength<=0.0f) {
+        error="--detail-max-edge debe ser positivo."; return {};
+    }
+    if (options.detailSmoothingScale<0.0f||options.detailSmoothingScale>1.0f) {
+        error="--detail-smooth-scale debe estar entre 0 y 1."; return {};
+    }
+    if (options.detailMaximumHoleEdges<0) {
+        error="--detail-fill-holes no puede ser negativo."; return {};
+    }
     auto mesh=std::make_shared<Mesh>();
     mesh->format="RGE ORDERED SURFACE";
-    const float maximumEdgeSquared=options.maximumEdgeLength*options.maximumEdgeLength;
+    std::vector<int> captureByVertex;
+    const float triangulationMaximum=options.detailRegionEnabled
+        ? std::max(options.maximumEdgeLength,options.detailMaximumEdgeLength)
+        : options.maximumEdgeLength;
+    const float maximumEdgeSquared=triangulationMaximum*triangulationMaximum;
 
     auto addTriangle=[&](std::uint32_t a,std::uint32_t b,std::uint32_t c) {
         const Vec3 pa=mesh->vertices[a].position;
@@ -317,6 +729,7 @@ MeshPtr reconstructRGE(const std::vector<std::filesystem::path>& files,
 
     for (const auto& file:files) {
         if (progress) progress("Triangulando "+file.filename().string());
+        const int currentCapture=scanNumber(file);
         std::ifstream input(file,std::ios::binary);
         if (!input) { error="No se pudo abrir "+file.string(); return {}; }
         const std::string data((std::istreambuf_iterator<char>(input)),
@@ -383,6 +796,7 @@ MeshPtr reconstructRGE(const std::vector<std::filesystem::path>& files,
             }
             const auto index=static_cast<std::uint32_t>(mesh->vertices.size());
             mesh->vertices.push_back({position,normal,{}});
+            captureByVertex.push_back(currentCapture);
             grid[pixelKey(row,column)]=index;
             pixels.emplace_back(row,column);
             stats.inputBounds.expand(position);
@@ -432,27 +846,35 @@ MeshPtr reconstructRGE(const std::vector<std::filesystem::path>& files,
         return {};
     }
 
-    std::vector<std::uint32_t> remap(mesh->vertices.size(),
-                                     std::numeric_limits<std::uint32_t>::max());
-    std::vector<Vertex> compact;
-    compact.reserve(mesh->vertices.size());
-    for (auto& index:mesh->indices) {
-        auto& mapped=remap[index];
-        if (mapped==std::numeric_limits<std::uint32_t>::max()) {
-            mapped=static_cast<std::uint32_t>(compact.size());
-            compact.push_back(mesh->vertices[index]);
-        }
-        index=mapped;
-    }
-    mesh->vertices.swap(compact);
+    compactReferencedVertices(*mesh,&captureByVertex);
+    mesh->updateBounds();
+    const DetailRegionContext detailRegion=makeDetailRegion(*mesh,options);
+    filterRegionalEdges(*mesh,captureByVertex,options,detailRegion,progress);
+    if (!fuseOrderedSurface(*mesh,captureByVertex,options,error,progress)) return {};
+    if (!filterConnectedComponents(*mesh,options,detailRegion,error,progress)) return {};
+    fillDetailHoles(*mesh,detailRegion,options.detailMaximumHoleEdges,progress);
+    smoothSurface(*mesh,options.smoothingIterations,detailRegion,
+                  options.detailSmoothingScale,progress);
     mesh->updateBounds();
     if (options.centerOutput && mesh->bounds.valid()) {
         const Vec3 center=mesh->bounds.center();
         for (auto& vertex:mesh->vertices) vertex.position-=center;
-        mesh->updateBounds();
     }
+    if (options.rotateXDegrees!=0.0f) {
+        const Mat4 rotation=Mat4::rotationX(options.rotateXDegrees);
+        for (auto& vertex:mesh->vertices) {
+            vertex.position=transformPoint(rotation,vertex.position);
+            vertex.normal=normalize(transformVector(rotation,vertex.normal));
+        }
+    }
+    mesh->updateBounds();
     mesh->recomputeNormals();
     mesh->generatePlanarUVs();
+    if (options.weldDistance>0.0f||options.keepLargestComponent||
+        options.minimumComponentFaces>0||options.smoothingIterations>0)
+        mesh->format=options.detailRegionEnabled
+            ?"RGE REGIONAL DETAIL SURFACE"
+            :"RGE CLEAN FUSED SURFACE";
     stats.outputVertices=mesh->vertices.size();
     stats.outputFaces=mesh->faceCount();
     return mesh;

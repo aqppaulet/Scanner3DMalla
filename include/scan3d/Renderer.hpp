@@ -18,11 +18,22 @@ struct RenderState {
     std::string status;
 };
 
+enum class UiAction {
+    None,
+    OpenModel,SaveScene,ExportObject,
+    AddCube,AddSphere,AddCylinder,SelectNext,
+    Translate,Rotate,Scale,Flip,
+    AxisX,AxisY,AxisZ,Decrease,Increase,
+    Duplicate,DeleteObject,RenderMode,Material,Texture,Lighting,
+    ReconstructDetail,Animate,Help
+};
+
 class Renderer {
 public:
     void initialize();
     void resize(int width,int height);
     void draw(const Scene& scene,const Camera& camera,const RenderState& state);
+    UiAction hitTest(int x,int y) const;
 
 private:
     void setupCamera(const Camera& camera) const;
@@ -40,4 +51,3 @@ private:
 };
 
 } // namespace scan3d
-

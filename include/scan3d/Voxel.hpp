@@ -34,6 +34,18 @@ struct OrderedReconstructionOptions {
     float radialCropRadius=0.0f;
     float radialCropCenterX=0.0f;
     float radialCropCenterZ=0.0f;
+    float weldDistance=0.0f;
+    int minimumScanSupport=1;
+    std::size_t minimumComponentFaces=0;
+    bool keepLargestComponent=false;
+    int smoothingIterations=0;
+    float rotateXDegrees=0.0f;
+    bool detailRegionEnabled=false;
+    float detailTopFraction=0.55f;
+    float detailMaximumEdgeLength=3.0f;
+    std::size_t detailMinimumComponentFaces=60;
+    float detailSmoothingScale=0.25f;
+    int detailMaximumHoleEdges=0;
     bool centerOutput=true;
 };
 

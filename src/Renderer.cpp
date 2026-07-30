@@ -3,15 +3,76 @@
 #include <GL/freeglut.h>
 
 #include <array>
+#include <algorithm>
 #include <iomanip>
 #include <sstream>
 
 namespace scan3d {
+namespace {
+
+struct UiButton {
+    UiAction action=UiAction::None;
+    int x=0,y=0,width=0,height=0;
+    const char* label="";
+    int palette=0;
+};
+
+std::vector<UiButton> uiButtons(int width) {
+    std::vector<UiButton> buttons={
+        {UiAction::OpenModel,205,25,70,50,"ABRIR",0},
+        {UiAction::SaveScene,280,25,70,50,"GUARDAR",0},
+        {UiAction::ExportObject,355,25,70,50,"EXPORTAR",0},
+        {UiAction::AddCube,445,25,70,50,"CUBO",1},
+        {UiAction::AddSphere,520,25,70,50,"ESFERA",1},
+        {UiAction::AddCylinder,595,25,70,50,"CILINDRO",1},
+        {UiAction::Translate,685,25,70,50,"MOVER",2},
+        {UiAction::Rotate,760,25,70,50,"ROTAR",2},
+        {UiAction::Scale,835,25,70,50,"ESCALA",2},
+        {UiAction::Flip,910,25,70,50,"VOLTEAR",2},
+        {UiAction::SelectNext,985,25,62,50,"SIG.",3}
+    };
+    const int sideX=std::max(8,width-214);
+    buttons.insert(buttons.end(),{
+        {UiAction::AxisX,sideX+10,178,58,40,"EJE X",4},
+        {UiAction::AxisY,sideX+73,178,58,40,"EJE Y",4},
+        {UiAction::AxisZ,sideX+136,178,58,40,"EJE Z",4},
+        {UiAction::Decrease,sideX+10,228,89,42,"- PASO",2},
+        {UiAction::Increase,sideX+105,228,89,42,"+ PASO",2},
+        {UiAction::Duplicate,sideX+10,294,89,42,"DUPLICAR",3},
+        {UiAction::DeleteObject,sideX+105,294,89,42,"BORRAR",5},
+        {UiAction::RenderMode,sideX+10,344,89,42,"VISTA",3},
+        {UiAction::Material,sideX+105,344,89,42,"COLOR",1},
+        {UiAction::Texture,sideX+10,394,89,42,"TEXTURA",1},
+        {UiAction::Lighting,sideX+105,394,89,42,"LUZ",4},
+        {UiAction::ReconstructDetail,sideX+10,460,184,52,"DETALLE CABELLO",6},
+        {UiAction::Animate,sideX+10,520,89,42,"ANIMAR",3},
+        {UiAction::Help,sideX+105,520,89,42,"AYUDA",3}
+    });
+    return buttons;
+}
+
+std::array<float,3> paletteColor(int palette,bool active) {
+    static constexpr std::array<std::array<float,3>,7> colors{{
+        {0.12f,0.48f,0.86f},
+        {0.58f,0.30f,0.86f},
+        {0.95f,0.48f,0.16f},
+        {0.10f,0.62f,0.68f},
+        {0.18f,0.68f,0.38f},
+        {0.88f,0.24f,0.30f},
+        {0.92f,0.32f,0.64f}
+    }};
+    auto color=colors[static_cast<std::size_t>(std::clamp(palette,0,6))];
+    if (!active) for (auto& channel:color) channel*=0.54f;
+    return color;
+}
+
+} // namespace
 
 void Renderer::initialize() {
     glClearColor(0.035f,0.045f,0.065f,1.0f);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_NORMALIZE);
+    glLightModeli(GL_LIGHT_MODEL_TWO_SIDE,GL_TRUE);
 #ifdef GL_MULTISAMPLE
     glEnable(GL_MULTISAMPLE);
 #endif
@@ -20,6 +81,14 @@ void Renderer::initialize() {
 void Renderer::resize(int width,int height) {
     width_=width; height_=std::max(1,height);
     glViewport(0,0,width_,height_);
+}
+
+UiAction Renderer::hitTest(int x,int y) const {
+    for (const auto& button:uiButtons(width_))
+        if (x>=button.x&&x<button.x+button.width&&
+            y>=button.y&&y<button.y+button.height)
+            return button.action;
+    return UiAction::None;
 }
 void Renderer::setupCamera(const Camera& c) const {
     glMatrixMode(GL_PROJECTION); glLoadIdentity();
@@ -127,45 +196,133 @@ void Renderer::drawOverlay(const Scene& scene,const Camera& camera,const RenderS
     glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();
     glDisable(GL_DEPTH_TEST); glDisable(GL_LIGHTING); glDisable(GL_TEXTURE_2D);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
-    glColor4f(0.025f,0.035f,0.055f,0.9f);
-    glBegin(GL_QUADS); glVertex2f(12,height_-12); glVertex2f(390,height_-12); glVertex2f(390,height_-196); glVertex2f(12,height_-196); glEnd();
-    glDisable(GL_BLEND); glColor3f(0.85f,0.9f,1.0f);
-    text(26,height_-36,"SHINING 3D STUDIO",GLUT_BITMAP_HELVETICA_18);
-    std::ostringstream info;
-    info<<"Objetos: "<<scene.count()<<" | Luz: "<<(state.lighting?"ON":"OFF");
-    text(26,height_-58,info.str());
-    if (const auto* o=scene.selected()) {
-        text(26,height_-80,"Seleccion: #"+std::to_string(o->id)+" "+o->name);
-        text(26,height_-100,"Vertices: "+std::to_string(o->mesh?o->mesh->vertices.size():0)+
-             " | Caras: "+std::to_string(o->mesh?o->mesh->faceCount():0));
-        text(26,height_-120,"Formato: "+(o->mesh?o->mesh->format:"-"));
-        text(26,height_-140,"Vista: "+renderModeName(o->renderMode)+
-             " | Textura: "+(o->textureEnabled?"ON":"OFF"));
+
+    auto rectTop=[&](float x,float y,float width,float height) {
+        const float bottom=static_cast<float>(height_)-y-height;
+        glBegin(GL_QUADS);
+        glVertex2f(x,bottom); glVertex2f(x+width,bottom);
+        glVertex2f(x+width,bottom+height); glVertex2f(x,bottom+height);
+        glEnd();
+    };
+    auto outlineTop=[&](float x,float y,float width,float height) {
+        const float bottom=static_cast<float>(height_)-y-height;
+        glBegin(GL_LINE_LOOP);
+        glVertex2f(x,bottom); glVertex2f(x+width,bottom);
+        glVertex2f(x+width,bottom+height); glVertex2f(x,bottom+height);
+        glEnd();
+    };
+    auto textTop=[&](float x,float y,const std::string& value,void* font=nullptr) {
+        text(x,static_cast<float>(height_)-y,value,font);
+    };
+
+    glColor4f(0.035f,0.052f,0.082f,0.97f);
+    rectTop(0,0,static_cast<float>(width_),94);
+    glColor4f(0.055f,0.075f,0.112f,0.97f);
+    rectTop(static_cast<float>(width_-214),104,206,static_cast<float>(height_-116));
+    glColor4f(0.025f,0.038f,0.062f,0.95f);
+    rectTop(0,static_cast<float>(height_-34),static_cast<float>(width_),34);
+
+    glColor3f(0.38f,0.80f,1.0f);
+    textTop(20,36,"SHINING",GLUT_BITMAP_HELVETICA_18);
+    glColor3f(0.94f,0.96f,1.0f);
+    textTop(20,59,"3D STUDIO",GLUT_BITMAP_HELVETICA_18);
+    glColor3f(0.42f,0.48f,0.59f);
+    glLineWidth(1.0f);
+    glBegin(GL_LINES);
+    glVertex2f(194,height_-13); glVertex2f(194,height_-81);
+    glEnd();
+
+    const auto* selected=scene.selected();
+    auto active=[&](UiAction action) {
+        switch (action) {
+            case UiAction::Translate:return state.editMode==EditMode::Translate;
+            case UiAction::Rotate:return state.editMode==EditMode::Rotate;
+            case UiAction::Scale:return state.editMode==EditMode::Scale;
+            case UiAction::AxisX:return state.activeAxis==0;
+            case UiAction::AxisY:return state.activeAxis==1;
+            case UiAction::AxisZ:return state.activeAxis==2;
+            case UiAction::Lighting:return state.lighting;
+            case UiAction::Texture:return selected&&selected->textureEnabled;
+            case UiAction::Help:return state.showHelp;
+            default:return false;
+        }
+    };
+    for (const auto& button:uiButtons(width_)) {
+        const bool isActive=active(button.action);
+        const auto base=paletteColor(button.palette,isActive);
+        glColor4f(base[0],base[1],base[2],isActive?0.98f:0.78f);
+        rectTop(static_cast<float>(button.x),static_cast<float>(button.y),
+                static_cast<float>(button.width),static_cast<float>(button.height));
+        const auto accent=paletteColor(button.palette,true);
+        glColor3f(accent[0],accent[1],accent[2]);
+        rectTop(static_cast<float>(button.x),static_cast<float>(button.y),
+                static_cast<float>(button.width),4.0f);
+        glColor3f(isActive?0.92f:0.42f,isActive?0.96f:0.52f,isActive?1.0f:0.66f);
+        outlineTop(static_cast<float>(button.x),static_cast<float>(button.y),
+                   static_cast<float>(button.width),static_cast<float>(button.height));
+        const auto* raw=reinterpret_cast<const unsigned char*>(button.label);
+        const int labelWidth=glutBitmapLength(GLUT_BITMAP_HELVETICA_12,raw);
+        glColor3f(0.96f,0.97f,1.0f);
+        textTop(static_cast<float>(button.x+(button.width-labelWidth)/2),
+                static_cast<float>(button.y+31),button.label,GLUT_BITMAP_HELVETICA_12);
     }
-    const char* modes[]={"Traslacion","Rotacion","Escala"};
-    const char axes[]={'X','Y','Z'};
-    text(26,height_-164,std::string("Edicion: ")+modes[static_cast<int>(state.editMode)]+
-         " | Eje: "+axes[state.activeAxis]);
-    if (!state.status.empty()) { glColor3f(1.0f,0.78f,0.28f); text(26,height_-184,state.status); }
+
+    glColor3f(0.54f,0.61f,0.72f);
+    textTop(212,88,"ARCHIVO",GLUT_BITMAP_HELVETICA_10);
+    textTop(463,88,"INSERTAR",GLUT_BITMAP_HELVETICA_10);
+    textTop(705,88,"TRANSFORMAR",GLUT_BITMAP_HELVETICA_10);
+
+    const int sideX=width_-214;
+    glColor3f(0.38f,0.80f,1.0f);
+    textTop(static_cast<float>(sideX+12),128,"OBJETO ACTIVO",GLUT_BITMAP_HELVETICA_18);
+    glColor3f(0.82f,0.87f,0.94f);
+    if (selected) {
+        textTop(static_cast<float>(sideX+12),151,selected->name);
+        std::ostringstream counts;
+        counts<<(selected->mesh?selected->mesh->vertices.size():0)<<" vertices | "
+              <<(selected->mesh?selected->mesh->faceCount():0)<<" caras";
+        glColor3f(0.56f,0.66f,0.78f);
+        textTop(static_cast<float>(sideX+12),169,counts.str());
+    } else {
+        textTop(static_cast<float>(sideX+12),153,"Ningun objeto seleccionado");
+    }
+    glColor3f(0.55f,0.63f,0.75f);
+    textTop(static_cast<float>(sideX+12),286,"EDITAR",GLUT_BITMAP_HELVETICA_10);
+    textTop(static_cast<float>(sideX+12),386,"APARIENCIA",GLUT_BITMAP_HELVETICA_10);
+    textTop(static_cast<float>(sideX+12),452,"RECONSTRUCCION POR ZONAS",
+            GLUT_BITMAP_HELVETICA_10);
+
     if (state.showHelp) {
-        glColor4f(0.025f,0.035f,0.055f,0.86f); glEnable(GL_BLEND);
-        glBegin(GL_QUADS); glVertex2f(width_-385,height_-12); glVertex2f(width_-12,height_-12);
-        glVertex2f(width_-12,height_-226); glVertex2f(width_-385,height_-226); glEnd(); glDisable(GL_BLEND);
-        glColor3f(0.78f,0.84f,0.94f);
+        glColor4f(0.035f,0.052f,0.082f,0.93f);
+        rectTop(18,112,370,226);
+        glColor3f(0.28f,0.70f,0.96f);
+        rectTop(18,112,370,5);
+        glColor3f(0.92f,0.95f,1.0f);
+        textTop(34,140,"ATAJOS Y NAVEGACION",GLUT_BITMAP_HELVETICA_18);
+        glColor3f(0.72f,0.80f,0.91f);
         const std::vector<std::string> lines={
-            "H ayuda | Clic seleccion | Arrastre mira",
-            "WASD/QE camara | Rueda zoom | Tab seleccion",
-            "1 cubo | 2 esfera | 3 cilindro | O cargar",
-            "G/R/S modo | X/Y/Z eje | +/- aplicar",
-            "V duplicar | Supr borrar | M vista",
-            "C material | N textura | L iluminacion",
-            "F2 guardar | F3 cargar | F4 exportar",
-            "F5 union | F6 interseccion | F7 diferencia",
-            "F8 reconstruir ASC | Espacio animacion",
-            "Menu completo: clic derecho"
+            "Clic selecciona | Arrastrar rota la camara",
+            "Rueda acerca | W/A/D/Q/E desplaza la vista",
+            "G/R/S transforma | X/Y/Z elige eje | +/- aplica",
+            "M cambia Solido/Wireframe/Puntos | U voltea",
+            "F5/F6/F7 booleanas | F8 detalle regional",
+            "Todos los comandos tambien estan en botones"
         };
-        float y=height_-36; for (const auto& line:lines) { text(width_-370,y,line); y-=19; }
+        float y=166; for (const auto& line:lines) { textTop(34,y,line); y+=25; }
     }
+
+    glColor3f(0.75f,0.82f,0.91f);
+    const std::string status=state.status.empty()
+        ?"Listo | Seleccione una herramienta visual o use un atajo"
+        :state.status;
+    textTop(18,static_cast<float>(height_-12),status,GLUT_BITMAP_HELVETICA_12);
+    const char* modes[]={"MOVER","ROTAR","ESCALAR"};
+    const char axes[]={'X','Y','Z'};
+    textTop(static_cast<float>(std::max(20,width_-480)),static_cast<float>(height_-12),
+            std::string("Modo: ")+modes[static_cast<int>(state.editMode)]+
+            " | Eje: "+axes[state.activeAxis],GLUT_BITMAP_HELVETICA_12);
+
+    glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
     glMatrixMode(GL_MODELVIEW); glPopMatrix();
     glMatrixMode(GL_PROJECTION); glPopMatrix();

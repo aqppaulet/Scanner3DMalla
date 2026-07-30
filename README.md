@@ -27,12 +27,25 @@ ctest --test-dir build --output-on-failure
 ```powershell
 .\scan_reconstruct.exe assets\raw_scans assets\models\shining_scan_reconstructed.obj --stride 4 --max-edge 4 --crop-radius 42 --center-z 386
 .\scan_reconstruct.exe assets\raw_scans assets\models\shining_scan_high_detail.obj --stride 2 --max-edge 2.2 --crop-radius 42 --center-z 386
+.\scan_reconstruct.exe assets\raw_scans assets\models\shining_scan_clean.obj --stride 2 --max-edge 2.2 --crop-radius 42 --center-z 386 --weld 0.65 --min-support 1 --min-component 300 --keep-largest 0 --smooth 3 --rotate-x 180
+.\scan_reconstruct.exe assets\raw_scans assets\models\shining_scan_regional.obj --stride 1 --max-edge 2 --crop-radius 42 --center-z 386 --weld 0.45 --min-component 500 --smooth 2 --rotate-x 180 --detail-top 0.50 --detail-max-edge 2.8 --detail-min-component 40 --detail-smooth-scale 0.15 --detail-fill-holes 24
 ```
 
 Cada ASC contiene `X Y Z Nx Ny Nz`, pero esas coordenadas son locales a su captura. El RGE asociado guarda
 la matriz 4×4 de registro y la coordenada de píxel de cada punto. El reconstructor transforma las 37 tomas
 al sistema común y triangula los vecinos reales de la rejilla; `--max-edge` evita unir discontinuidades y
 el recorte radial elimina las superficies lejanas de la mesa. También admite salida PLY.
+
+La reconstrucción limpia fusiona vértices cercanos de las 37 vistas, elimina
+caras duplicadas y fragmentos pequeños, suaviza la superficie y corrige la
+orientación. Conserva todos los componentes significativos para no perder
+partes separadas por huecos del escaneo, como la cabeza o las manos.
+
+La reconstrucción regional usa dos grupos de parámetros. El cuerpo conserva
+filtros estrictos, mientras que el 50% superior (cabeza y cabello) admite
+aristas de hasta 2.8 mm, conserva fragmentos desde 40 caras, recibe solo el
+15% del suavizado y rellena ciclos de borde de hasta 24 aristas. Así se
+recuperan mechones sin reintroducir todo el ruido del fondo.
 
 La versión rápida produce 72,774 vértices y 115,718 caras. La versión de alta resolución produce
 295,239 vértices y 519,686 caras. Las mallas se centran automáticamente en el origen conservando milímetros.
@@ -43,19 +56,21 @@ Si sólo hay ASC disponibles, la herramienta conserva como alternativa el métod
 
 | Acción | Control |
 |---|---|
+| Menú visual tipo Paint | Barra superior y panel derecho; todos los botones responden al clic |
 | Seleccionar | Clic izquierdo o `Tab` |
 | Mirar / cámara libre | Arrastrar clic izquierdo; `W A S D Q E`; rueda |
 | Agregar primitivas | `1` cubo, `2` esfera, `3` cilindro |
 | Cargar ASC/OBJ/PLY/STL | `O` |
 | Transformación | `G` trasladar, `R` rotar, `S` escalar |
 | Eje y aplicación | `X Y Z`, luego `+` o `-` |
+| Corregir orientación | `U` voltea el seleccionado 180 grados en X |
 | Duplicar / eliminar | `V` / `Supr` o `Backspace` |
 | Sólido / wireframe / puntos | `M` |
 | Material / textura / luz | `C` / `N` / `L` |
 | Guardar / cargar escena | `F2` / `F3` |
 | Exportar seleccionado | `F4` |
 | Unión / intersección / diferencia | `F5` / `F6` / `F7` con el siguiente objeto |
-| Reconstruir RGE/ASC | `F8` |
+| Reconstruir RGE/ASC por zonas | `F8` o botón `DETALLE CABELLO` |
 | Animación | `Espacio` |
 | Mostrar ayuda | `H` |
 | Menú completo | Clic derecho |
@@ -93,6 +108,7 @@ respuesta interactiva; el resultado se convierte de nuevo en una malla triangula
 - `scan_reconstruct.exe`: reconstructor de las capturas ASC.
 - `assets/models/shining_scan_reconstructed.obj`: malla rápida de demostración.
 - `assets/models/shining_scan_high_detail.obj`: malla final de alta resolución.
+- `assets/models/shining_scan_regional.obj`: malla de máxima calidad con parámetros especiales para cabeza y cabello.
 - `assets/models/shining_scan_reconstructed.ply`: exportación en un segundo formato estándar.
 - `docs/Informe_Tecnico_Shining3DStudio.pdf`: informe técnico con matriz de los 24 requisitos.
 - `docs/Presentacion_Final_Shining3DStudio.pptx`: presentación final.

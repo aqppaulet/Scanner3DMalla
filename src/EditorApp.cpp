@@ -69,6 +69,7 @@ void EditorApp::createMenu() {
     glutAddMenuEntry("Duplicar",201); glutAddMenuEntry("Eliminar",202);
     glutAddMenuEntry("Modo solido/wireframe/puntos",203);
     glutAddMenuEntry("Cambiar material",204); glutAddMenuEntry("Activar textura",205);
+    glutAddMenuEntry("Voltear 180 grados en X",206);
     const int booleanMenu=glutCreateMenu(menuCallback);
     glutAddMenuEntry("Union con siguiente objeto",301);
     glutAddMenuEntry("Interseccion con siguiente objeto",302);
@@ -85,14 +86,24 @@ void EditorApp::createMenu() {
 
 void EditorApp::createDemoScene() {
     scene_.clear();
-    const std::filesystem::path scan="assets/models/shining_scan_reconstructed.obj";
+    const std::filesystem::path regionalScan="assets/models/shining_scan_regional.obj";
+    const std::filesystem::path cleanScan="assets/models/shining_scan_clean.obj";
+    const std::filesystem::path scan=std::filesystem::exists(regionalScan)
+        ? regionalScan
+        : (std::filesystem::exists(cleanScan)
+            ? cleanScan
+            : std::filesystem::path{"assets/models/shining_scan_reconstructed.obj"});
     if (std::filesystem::exists(scan)) {
         loadModel(scan);
         if (auto* o=scene_.selected()) {
             o->name="Escaneo Shining 3D";
-            o->transform.scale={0.04f,0.04f,0.04f};
+            const Vec3 size=o->mesh->bounds.size();
+            const float largest=std::max({size.x,size.y,size.z,1e-6f});
+            const float scale=3.8f/largest;
+            o->transform.scale={scale,scale,scale};
+            o->transform.position={0.0f,-o->mesh->bounds.lower.y*scale,0.0f};
             o->texturePath=std::filesystem::absolute("assets/textures/checker.ppm").string();
-            o->textureEnabled=true;
+            o->textureEnabled=false;
         }
     }
     auto& cube=scene_.addPrimitive("cube");
@@ -132,8 +143,22 @@ void EditorApp::reconstructScans(const std::filesystem::path& directory) {
     if (!rgeFiles.empty()) {
         std::cout<<"\nTriangulando "<<rgeFiles.size()<<" capturas RGE registradas...\n";
         OrderedReconstructionOptions options;
-        options.radialCropRadius=65.0f;
+        options.pixelStride=1;
+        options.maximumEdgeLength=2.0f;
+        options.radialCropRadius=42.0f;
         options.radialCropCenterZ=386.0f;
+        options.weldDistance=0.45f;
+        options.minimumScanSupport=1;
+        options.minimumComponentFaces=500;
+        options.keepLargestComponent=false;
+        options.smoothingIterations=2;
+        options.rotateXDegrees=180.0f;
+        options.detailRegionEnabled=true;
+        options.detailTopFraction=0.50f;
+        options.detailMaximumEdgeLength=2.8f;
+        options.detailMinimumComponentFaces=40;
+        options.detailSmoothingScale=0.15f;
+        options.detailMaximumHoleEdges=24;
         mesh=reconstructRGE(rgeFiles,options,stats,error,
             [](const std::string& m){std::cout<<"  "<<m<<'\n';});
     } else {
@@ -146,9 +171,9 @@ void EditorApp::reconstructScans(const std::filesystem::path& directory) {
     }
     if (!mesh) { setStatus(error); return; }
     std::filesystem::create_directories("assets/models");
-    ModelIO::saveOBJ(*mesh,"assets/models/shining_scan_reconstructed.obj",error);
-    ModelIO::savePLY(*mesh,"assets/models/shining_scan_reconstructed.ply",error);
-    auto& object=scene_.addMesh(mesh,"Escaneo Shining 3D",true);
+    ModelIO::saveOBJ(*mesh,"assets/models/shining_scan_regional.obj",error);
+    ModelIO::savePLY(*mesh,"assets/models/shining_scan_regional.ply",error);
+    auto& object=scene_.addMesh(mesh,"Escaneo regional cabeza y cabello",true);
     object.texturePath=std::filesystem::absolute("assets/textures/checker.ppm").string();
     setStatus(std::to_string(stats.inputPoints)+" puntos -> "+std::to_string(stats.outputFaces)+" caras");
 }
@@ -197,6 +222,42 @@ void EditorApp::performBoolean(BooleanOperation operation) {
     auto& result=scene_.addMesh(mesh,name,false);
     result.material=materialPreset(4);
     setStatus(std::string("CSG ")+name+": "+std::to_string(mesh->faceCount())+" caras");
+}
+void EditorApp::executeUiAction(UiAction action) {
+    switch (action) {
+        case UiAction::OpenModel:promptLoadModel();break;
+        case UiAction::SaveScene:saveScene();break;
+        case UiAction::ExportObject:exportSelected();break;
+        case UiAction::AddCube:scene_.addPrimitive("cube");setStatus("Cubo agregado");break;
+        case UiAction::AddSphere:scene_.addPrimitive("sphere");setStatus("Esfera agregada");break;
+        case UiAction::AddCylinder:scene_.addPrimitive("cylinder");setStatus("Cilindro agregado");break;
+        case UiAction::SelectNext:scene_.selectNext();setStatus("Siguiente objeto seleccionado");break;
+        case UiAction::Translate:keyboard('g');return;
+        case UiAction::Rotate:keyboard('r');return;
+        case UiAction::Scale:keyboard('s');return;
+        case UiAction::Flip:keyboard('u');return;
+        case UiAction::AxisX:keyboard('x');return;
+        case UiAction::AxisY:keyboard('y');return;
+        case UiAction::AxisZ:keyboard('z');return;
+        case UiAction::Decrease:keyboard('-');return;
+        case UiAction::Increase:keyboard('+');return;
+        case UiAction::Duplicate:
+            scene_.duplicateSelected();setStatus("Objeto duplicado");break;
+        case UiAction::DeleteObject:
+            if (scene_.deleteSelected()) setStatus("Objeto eliminado");
+            else setStatus("No hay objeto seleccionado");
+            break;
+        case UiAction::RenderMode:keyboard('m');return;
+        case UiAction::Material:keyboard('c');return;
+        case UiAction::Texture:keyboard('n');return;
+        case UiAction::Lighting:keyboard('l');return;
+        case UiAction::ReconstructDetail:reconstructScans("assets/raw_scans");break;
+        case UiAction::Animate:keyboard(' ');return;
+        case UiAction::Help:keyboard('h');return;
+        case UiAction::None:return;
+    }
+    updateWindowTitle();
+    glutPostRedisplay();
 }
 void EditorApp::applyTransform(float sign) {
     auto* object=scene_.selected();
@@ -248,6 +309,12 @@ void EditorApp::keyboard(unsigned char key) {
     else if (k=='g') renderState_.editMode=EditMode::Translate;
     else if (k=='r') renderState_.editMode=EditMode::Rotate;
     else if (k=='s') renderState_.editMode=EditMode::Scale;
+    else if (k=='u') {
+        if (auto* o=scene_.selected()) {
+            o->transform.rotation.x+=180.0f;
+            setStatus("Objeto volteado 180 grados en X");
+        }
+    }
     else if (k=='x') renderState_.activeAxis=0;
     else if (k=='y') renderState_.activeAxis=1;
     else if (k=='z') renderState_.activeAxis=2;
@@ -287,8 +354,19 @@ void EditorApp::special(int key) {
 }
 void EditorApp::mouse(int button,int state,int x,int y) {
     if (button!=GLUT_LEFT_BUTTON) return;
-    if (state==GLUT_DOWN) {mouseDown_=true;mouseDragged_=false;mouseX_=x;mouseY_=y;}
-    else { if (!mouseDragged_) selectAt(x,y); mouseDown_=false; }
+    if (state==GLUT_DOWN) {
+        const UiAction action=renderer_.hitTest(x,y);
+        if (action!=UiAction::None) {
+            mouseDown_=false;
+            mouseDragged_=false;
+            executeUiAction(action);
+            return;
+        }
+        mouseDown_=true;mouseDragged_=false;mouseX_=x;mouseY_=y;
+    } else {
+        if (mouseDown_&&!mouseDragged_) selectAt(x,y);
+        mouseDown_=false;
+    }
     glutPostRedisplay();
 }
 void EditorApp::motion(int x,int y) {
@@ -311,6 +389,7 @@ void EditorApp::menu(int value) {
         case 103:scene_.addPrimitive("cylinder");break; case 201:scene_.duplicateSelected();break;
         case 202:scene_.deleteSelected();break; case 203:keyboard('m');break;
         case 204:keyboard('c');break; case 205:keyboard('n');break;
+        case 206:keyboard('u');break;
         case 301:performBoolean(BooleanOperation::Union);break;
         case 302:performBoolean(BooleanOperation::Intersection);break;
         case 303:performBoolean(BooleanOperation::Difference);break;

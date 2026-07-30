@@ -1,0 +1,1031 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage{lmodern}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+
+\geometry{top=2.2cm,bottom=2.2cm,left=2.3cm,right=2.3cm}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.65em}
+\setlist[itemize]{leftmargin=1.6em,itemsep=0.25em}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=0.35em}
+
+\definecolor{azulproyecto}{RGB}{22,84,133}
+\definecolor{azulclaro}{RGB}{231,242,250}
+\definecolor{grisfondo}{RGB}{246,247,249}
+\definecolor{grisoscuro}{RGB}{55,60,68}
+\definecolor{verdecodigo}{RGB}{28,112,78}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=azulproyecto,
+    urlcolor=azulproyecto,
+    pdftitle={Manual de reconstrucción de malla y editor 3D},
+    pdfauthor={Proyecto Shining 3D Studio}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\textcolor{azulproyecto}{Shining 3D Studio}}
+\rhead{Manual de usuario y referencia}
+\cfoot{\thepage}
+\setlength{\headheight}{15pt}
+
+\newcommand{\tecla}[1]{\fcolorbox{grisoscuro}{grisfondo}{\texttt{\strut #1}}}
+\newcommand{\archivo}[1]{\texttt{#1}}
+\newcommand{\funcion}[1]{\texttt{#1}}
+\newcommand{\advertencia}[1]{%
+    \begin{center}
+    \fcolorbox{azulproyecto}{azulclaro}{%
+        \begin{minipage}{0.90\textwidth}
+        \textbf{Importante.} #1
+        \end{minipage}}
+    \end{center}}
+
+\lstdefinestyle{comandos}{
+    backgroundcolor=\color{grisfondo},
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{azulproyecto}\bfseries,
+    commentstyle=\color{verdecodigo},
+    frame=single,
+    rulecolor=\color{gray!45},
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    xleftmargin=0.5em,
+    xrightmargin=0.5em
+}
+\lstset{style=comandos}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2.0cm}
+    {\Huge\bfseries\textcolor{azulproyecto}{Manual de usuario y referencia técnica}\par}
+    \vspace{0.7cm}
+    {\LARGE Reconstrucción de malla y editor 3D\par}
+    \vspace{0.4cm}
+    {\Large Proyecto Shining 3D Studio\par}
+
+    \vspace{2.0cm}
+    \fcolorbox{azulproyecto}{azulclaro}{
+        \begin{minipage}{0.78\textwidth}
+        \centering
+        Aplicación desarrollada en C++20 con OpenGL y FreeGLUT para
+        reconstruir las capturas de un escáner Shining 3D, visualizar
+        mallas y editar escenas con varios objetos.
+        \end{minipage}}
+
+    \vfill
+    {\large Documento fuente en \LaTeX\par}
+    \vspace{0.2cm}
+    {\large Versión del manual: julio de 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Objetivo y alcance}
+
+Este manual explica las funciones más importantes de dos componentes del
+proyecto:
+
+\begin{enumerate}
+    \item \textbf{Reconstrucción de malla:} convierte las capturas
+    \archivo{RGE} o \archivo{ASC} obtenidas con el escáner Shining 3D en
+    una superficie formada por vértices y triángulos.
+    \item \textbf{Editor 3D:} permite cargar, seleccionar, trasladar,
+    rotar, escalar, duplicar, visualizar y exportar objetos. Esta parte
+    funciona como un editor sencillo de estilo Paint 3D, pero es una
+    aplicación propia desarrollada con OpenGL; no es el programa
+    Microsoft Paint 3D.
+\end{enumerate}
+
+También se incluye una referencia de las principales clases y funciones de
+C++ para facilitar la exposición y el mantenimiento del proyecto.
+
+\subsection{Archivos ejecutables principales}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.31\textwidth}
+                  >{\raggedright\arraybackslash}p{0.59\textwidth}}
+\toprule
+\textbf{Archivo} & \textbf{Función}\\
+\midrule
+\endhead
+\archivo{Shining3DStudio.exe} &
+Abre la ventana OpenGL del editor, muestra la escena y recibe las órdenes
+del teclado y del ratón.\\
+\archivo{scan\_reconstruct.exe} &
+Reconstruye la malla desde una carpeta de capturas y guarda el resultado
+en formato \archivo{OBJ} o \archivo{PLY}.\\
+\archivo{run\_demo.ps1} &
+Ejecuta el editor desde la carpeta correcta para que encuentre los modelos,
+texturas y escenas.\\
+\archivo{build\_msys2.ps1} &
+Compila el código fuente con CMake, Ninja y el compilador de MSYS2.\\
+\bottomrule
+\end{longtable}
+
+\section{Conceptos básicos}
+
+\subsection{Nube de puntos}
+
+Una nube de puntos es un conjunto de muestras de la superficie del objeto.
+Cada muestra contiene una posición tridimensional
+$P=(x,y,z)$ y, cuando está disponible, una normal
+$N=(n_x,n_y,n_z)$. Una nube de puntos permite reconocer la forma, pero no
+indica directamente cuáles puntos deben unirse.
+
+\subsection{Malla triangular}
+
+Una malla agrega conectividad a los puntos. Tres índices de vértices forman
+una cara triangular. El programa almacena cada vértice con:
+
+\begin{itemize}
+    \item posición tridimensional;
+    \item normal para iluminación;
+    \item coordenada UV para aplicar texturas.
+\end{itemize}
+
+\subsection{Registro de capturas}
+
+El escáner genera varias vistas del objeto. Las coordenadas de cada vista
+son locales, por lo que no se deben mezclar directamente. Cada captura
+necesita una matriz de registro de $4\times4$ que la transforma al sistema
+de coordenadas común:
+
+\[
+\begin{bmatrix}
+x_g\\y_g\\z_g\\1
+\end{bmatrix}
+=
+M_i
+\begin{bmatrix}
+x_i\\y_i\\z_i\\1
+\end{bmatrix}.
+\]
+
+Aquí, $M_i$ es la matriz de registro de la captura $i$,
+$(x_i,y_i,z_i)$ es el punto local y $(x_g,y_g,z_g)$ es el punto alineado.
+La normal también se transforma, pero sin aplicar la traslación.
+
+\advertencia{Si se unen las coordenadas ASC sin sus matrices de registro,
+las capturas quedan superpuestas en posiciones incorrectas y el resultado
+no se parece al objeto escaneado. Para este proyecto se recomienda usar los
+RGE, porque contienen tanto la matriz como el orden de píxeles.}
+
+\section{Reconstrucción de la malla}
+
+\subsection{Ubicación de las entradas y salidas}
+
+La estructura usada por el proyecto es:
+
+\begin{lstlisting}
+assets/raw_scans/                         Capturas .rge y/o .asc
+assets/registration/shining_transforms.txt Matrices para el metodo ASC
+assets/models/                            Mallas reconstruidas
+\end{lstlisting}
+
+El reconstructor inspecciona la carpeta de entrada. Si encuentra archivos
+\archivo{RGE}, usa la reconstrucción ordenada. Si no encuentra RGE, busca
+\archivo{ASC} y utiliza el método voxel como alternativa.
+
+\subsection{Método recomendado: reconstrucción ordenada RGE}
+
+La función principal es
+\funcion{reconstructRGE(...)} de \archivo{src/Voxel.cpp}. Su proceso es el
+siguiente:
+
+\begin{enumerate}
+    \item \textbf{Lectura de cabecera.} Obtiene la cantidad de puntos y las
+    posiciones internas de la matriz, coordenadas, normales y tabla de
+    píxeles.
+    \item \textbf{Lectura de la matriz.} Recupera la matriz de registro
+    $4\times4$ almacenada en cada RGE.
+    \item \textbf{Registro.} Transforma cada punto y cada normal al sistema
+    de coordenadas global.
+    \item \textbf{Submuestreo.} Conserva puntos según el valor
+    \archivo{--stride}; esto controla detalle, memoria y tiempo.
+    \item \textbf{Recorte radial.} Elimina puntos alejados del centro del
+    objeto, normalmente pertenecientes a la mesa o al fondo del escáner.
+    \item \textbf{Reconstrucción de la rejilla.} Usa las filas y columnas
+    de píxel para identificar vecinos verdaderos.
+    \item \textbf{Triangulación.} Cada celda válida de la rejilla produce
+    hasta dos triángulos. Si existen las cuatro esquinas, se elige la
+    diagonal tridimensional más corta.
+    \item \textbf{Control de discontinuidades.} Rechaza un triángulo si
+    alguna arista supera \archivo{--max-edge}. Así se evitan puentes entre
+    superficies separadas.
+    \item \textbf{Limpieza.} Descarta vértices no utilizados y corrige la
+    orientación de las caras con ayuda de las normales del escáner.
+    \item \textbf{Acabado.} Centra la malla en el origen, recalcula las
+    normales, genera coordenadas UV planas y actualiza sus límites.
+\end{enumerate}
+
+\subsubsection{Parámetros RGE}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.20\textwidth}
+                  >{\centering\arraybackslash}p{0.13\textwidth}
+                  >{\raggedright\arraybackslash}p{0.57\textwidth}}
+\toprule
+\textbf{Parámetro} & \textbf{Valor inicial} & \textbf{Efecto}\\
+\midrule
+\endhead
+\archivo{--stride} & 4 &
+Separación entre píxeles usados. Un valor menor conserva más detalle y
+consume más memoria; un valor mayor produce una malla más ligera.\\
+\archivo{--max-edge} & 4 mm &
+Longitud máxima permitida para cualquier arista de un triángulo. Reducirla
+evita uniones falsas, pero puede abrir agujeros.\\
+\archivo{--crop-radius} & 0 &
+Radio de conservación alrededor del centro indicado. Cero desactiva el
+recorte. Para las capturas entregadas se recomienda 42 mm.\\
+\archivo{--center-x} & 0 mm &
+Coordenada X del centro del recorte radial.\\
+\archivo{--center-z} & 0 mm &
+Coordenada Z del centro del recorte radial. Para las capturas entregadas
+se utiliza 386 mm.\\
+\archivo{--weld} & 0 mm &
+Fusiona vértices cercanos de diferentes capturas. El valor 0 desactiva la
+fusión; para la malla detallada se recomienda 0.65 mm.\\
+\archivo{--min-support} & 1 &
+Cantidad mínima de capturas que deben apoyar una zona fusionada. Un valor
+alto elimina ruido, pero también puede abrir agujeros.\\
+\archivo{--min-component} & 0 &
+Descarta fragmentos desconectados con menos caras que el valor indicado.\\
+\archivo{--keep-largest} & 0 &
+Con el valor 1 conserva solamente el componente conectado principal.\\
+\archivo{--smooth} & 0 &
+Número de iteraciones de suavizado sin contracción apreciable.\\
+\archivo{--rotate-x} & 0 grados &
+Rota el resultado alrededor de X. El valor 180 corrige la orientación de
+las capturas de este proyecto.\\
+\archivo{--detail-top} & desactivado &
+Activa una zona de detalle en la parte superior del objeto ya orientado.
+El valor 0.50 selecciona aproximadamente cabeza y cabello.\\
+\archivo{--detail-max-edge} & 3 mm &
+Longitud de arista permitida solamente dentro de la zona detallada.\\
+\archivo{--detail-min-component} & 60 &
+Tamaño mínimo de fragmento conservado dentro de la zona detallada.\\
+\archivo{--detail-smooth-scale} & 0.25 &
+Fracción del suavizado global aplicada en la zona de detalle.\\
+\archivo{--detail-fill-holes} & 0 &
+Rellena ciclos de borde pequeños en la zona detallada. El valor 24 cierra
+huecos de hasta 24 aristas sin tapar aberturas grandes.\\
+\bottomrule
+\end{longtable}
+
+\subsubsection{Reconstrucción rápida recomendada}
+
+Desde PowerShell, situado en la carpeta del proyecto:
+
+\begin{lstlisting}
+.\scan_reconstruct.exe assets\raw_scans `
+  assets\models\shining_scan_reconstructed.obj `
+  --stride 4 --max-edge 4 --crop-radius 42 --center-z 386
+\end{lstlisting}
+
+Este ajuste es conveniente para visualizar y editar. En las capturas del
+proyecto produce aproximadamente 72\,774 vértices y 115\,718 caras.
+
+\subsubsection{Reconstrucción de mayor detalle}
+
+\begin{lstlisting}
+.\scan_reconstruct.exe assets\raw_scans `
+  assets\models\shining_scan_high_detail.obj `
+  --stride 2 --max-edge 2.2 --crop-radius 42 --center-z 386
+\end{lstlisting}
+
+Este ajuste conserva más muestras y produce aproximadamente 295\,239
+vértices y 519\,686 caras. Requiere más memoria y tarda más en cargar.
+
+\subsubsection{Reconstrucción limpia tridimensional}
+
+\begin{lstlisting}
+.\scan_reconstruct.exe assets\raw_scans `
+  assets\models\shining_scan_clean.obj `
+  --stride 2 --max-edge 2.2 --crop-radius 42 --center-z 386 `
+  --weld 0.65 --min-support 1 --min-component 300 `
+  --keep-largest 0 `
+  --smooth 3 --rotate-x 180
+\end{lstlisting}
+
+Esta variante fusiona las superficies repetidas de las 37 vistas, elimina
+caras duplicadas y fragmentos pequeños, conserva los componentes importantes
+de la figura, suaviza la malla y la deja orientada correctamente para OpenGL.
+No se recomienda conservar solamente el componente más grande en este
+escaneo, porque la cabeza está separada del cuerpo por huecos de captura.
+
+\subsubsection{Reconstrucción regional para cabeza y cabello}
+
+\begin{lstlisting}
+.\scan_reconstruct.exe assets\raw_scans `
+  assets\models\shining_scan_regional.obj `
+  --stride 1 --max-edge 2 --crop-radius 42 --center-z 386 `
+  --weld 0.45 --min-component 500 --smooth 2 --rotate-x 180 `
+  --detail-top 0.50 --detail-max-edge 2.8 `
+  --detail-min-component 40 --detail-smooth-scale 0.15 `
+  --detail-fill-holes 24
+\end{lstlisting}
+
+El cuerpo usa filtros estrictos para no recuperar ruido. La mitad superior
+conserva fragmentos mucho menores, permite cerrar separaciones de hasta
+2.8 mm, recibe solamente el 15\% del suavizado y rellena huecos pequeños.
+La malla resultante mantiene más mechones sin alterar las piernas o la base.
+
+\subsubsection{Salida PLY}
+
+La extensión del archivo de salida determina el formato:
+
+\begin{lstlisting}
+.\scan_reconstruct.exe assets\raw_scans `
+  assets\models\shining_scan_reconstructed.ply `
+  --stride 4 --max-edge 4 --crop-radius 42 --center-z 386
+\end{lstlisting}
+
+\subsection{Método alternativo: reconstrucción voxel ASC}
+
+La función \funcion{reconstructASC(...)} procesa archivos de texto cuyos
+registros tienen la forma:
+
+\begin{lstlisting}
+X Y Z Nx Ny Nz
+\end{lstlisting}
+
+El método realiza estos pasos:
+
+\begin{enumerate}
+    \item lee los puntos y normales de cada archivo;
+    \item busca la matriz correspondiente en
+    \archivo{assets/registration/shining\_transforms.txt};
+    \item registra los puntos en el sistema global;
+    \item divide el espacio en cubos llamados vóxeles;
+    \item cuenta cuántas muestras caen dentro de cada vóxel;
+    \item conserva los vóxeles que superan el mínimo de muestras;
+    \item extrae las caras exteriores y genera una malla triangulada.
+\end{enumerate}
+
+El método ASC es útil como respaldo, pero pierde el orden de píxeles del
+escáner y suele producir una superficie más escalonada que el método RGE.
+
+\subsubsection{Parámetros ASC}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.22\textwidth}
+                  >{\centering\arraybackslash}p{0.15\textwidth}
+                  >{\raggedright\arraybackslash}p{0.53\textwidth}}
+\toprule
+\textbf{Parámetro} & \textbf{Valor inicial} & \textbf{Efecto}\\
+\midrule
+\endhead
+\archivo{--voxel} & 4 mm &
+Tamaño de la celda espacial. Un valor menor aumenta el detalle y el uso de
+memoria; uno mayor suaviza y simplifica la forma.\\
+\archivo{--min-samples} & 2 &
+Cantidad mínima de puntos necesaria para considerar ocupado un vóxel.
+Subirla elimina ruido, pero también puede borrar zonas con pocas muestras.\\
+\archivo{--registration} & vacío &
+Ruta al archivo con las matrices. Para múltiples capturas debe indicarse o
+detectarse automáticamente.\\
+\bottomrule
+\end{longtable}
+
+\begin{lstlisting}
+.\scan_reconstruct.exe assets\raw_scans `
+  assets\models\reconstruccion_asc.obj `
+  --voxel 4 --min-samples 2 `
+  --registration assets\registration\shining_transforms.txt
+\end{lstlisting}
+
+\subsection{Reconstrucción desde el editor}
+
+La tecla \tecla{F8} llama a
+\funcion{EditorApp::reconstructScans("assets/raw\_scans")}. El programa:
+
+\begin{itemize}
+    \item da prioridad a los RGE si existen;
+    \item muestra el progreso en la consola;
+    \item guarda
+    \archivo{assets/models/shining\_scan\_regional.obj};
+    \item guarda también
+    \archivo{assets/models/shining\_scan\_regional.ply};
+    \item agrega la nueva malla como objeto de la escena.
+\end{itemize}
+
+Para controlar exactamente el recorte y el nivel de detalle es preferible
+ejecutar \archivo{scan\_reconstruct.exe} con los parámetros de las secciones
+anteriores y después cargar el OBJ con \tecla{O}.
+
+\section{Editor 3D tipo Paint 3D}
+
+\subsection{Inicio}
+
+La forma más sencilla de abrir el programa es:
+
+\begin{lstlisting}
+.\run_demo.ps1
+\end{lstlisting}
+
+La escena demostrativa contiene el escaneo reconstruido, un cubo y una
+esfera. También se puede iniciar el ejecutable con argumentos:
+
+\begin{lstlisting}
+.\Shining3DStudio.exe --model assets\models\modelo.obj
+.\Shining3DStudio.exe --scene scenes\escena_demo.scene3d
+.\Shining3DStudio.exe --scan-dir assets\raw_scans
+\end{lstlisting}
+
+\subsection{Partes principales de la ventana}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.27\textwidth}
+                  >{\raggedright\arraybackslash}p{0.63\textwidth}}
+\toprule
+\textbf{Parte} & \textbf{Función}\\
+\midrule
+\endhead
+Barra visual superior &
+Menú tipo Paint con botones para abrir, guardar, exportar, insertar
+primitivas y transformar objetos.\\
+Panel visual derecho &
+Contiene selección de ejes, pasos positivos y negativos, duplicado,
+eliminación, apariencia y reconstrucción regional del cabello.\\
+Vista 3D &
+Zona central donde se dibujan los modelos con perspectiva.\\
+Cuadrícula &
+Referencia visual del suelo, de la posición y de la escala de la escena.\\
+Gizmo XYZ &
+Ejes de colores que muestran la orientación global y la del objeto
+seleccionado.\\
+Resaltado de selección &
+Caja que rodea el objeto activo. Las transformaciones y cambios de
+apariencia se aplican solamente a ese objeto.\\
+Panel de ayuda &
+Muestra los controles y el modo de transformación activo. Se activa o
+oculta con \tecla{H}.\\
+Línea de estado &
+Informa si un modelo fue cargado, guardado, exportado o si ocurrió un
+error.\\
+Menú contextual &
+Se abre con clic derecho y reúne las acciones principales de creación,
+edición, booleanas, archivos, luz y animación.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Selección de objetos}
+
+\begin{itemize}
+    \item \textbf{Clic izquierdo corto:} selecciona el objeto bajo el
+    puntero mediante una intersección de rayo con su caja envolvente.
+    \item \tecla{Tab}: selecciona el siguiente objeto de la escena.
+    \item \textbf{Arrastrar con clic izquierdo:} rota la cámara y no cambia
+    la selección.
+\end{itemize}
+
+Antes de trasladar, rotar, escalar, duplicar, borrar o cambiar el material,
+se debe comprobar que el objeto correcto esté seleccionado.
+
+\subsection{Agregar, duplicar y eliminar}
+
+\begin{longtable}{>{\centering\arraybackslash}p{0.18\textwidth}
+                  >{\raggedright\arraybackslash}p{0.30\textwidth}
+                  >{\raggedright\arraybackslash}p{0.42\textwidth}}
+\toprule
+\textbf{Control} & \textbf{Acción} & \textbf{Descripción}\\
+\midrule
+\endhead
+\tecla{1} & Agregar cubo &
+Crea una malla cúbica y la selecciona.\\
+\tecla{2} & Agregar esfera &
+Crea una esfera triangulada y la selecciona.\\
+\tecla{3} & Agregar cilindro &
+Crea un cilindro triangulado y lo selecciona.\\
+\tecla{V} & Duplicar &
+Copia el objeto seleccionado con su malla, transformación, material,
+textura y modo de dibujo.\\
+\tecla{Backspace} o \tecla{Supr} & Eliminar &
+Quita el objeto seleccionado de la escena.\\
+\tecla{U} & Corregir orientación &
+Voltea el objeto seleccionado $180^\circ$ alrededor del eje X.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Trasladar, rotar y escalar}
+
+Todas las transformaciones siguen la misma secuencia:
+
+\begin{enumerate}
+    \item seleccionar el objeto;
+    \item elegir el modo con \tecla{G}, \tecla{R} o \tecla{S};
+    \item elegir el eje con \tecla{X}, \tecla{Y} o \tecla{Z};
+    \item aplicar pasos positivos con \tecla{+} o negativos con
+    \tecla{-}.
+\end{enumerate}
+
+\advertencia{En esta aplicación la traslación se activa con \tecla{G}.
+La tecla \tecla{T} no está asignada. La letra G sigue la convención de
+``grab/mover'' usada por varios editores 3D.}
+
+\begin{longtable}{>{\centering\arraybackslash}p{0.14\textwidth}
+                  >{\raggedright\arraybackslash}p{0.20\textwidth}
+                  >{\raggedright\arraybackslash}p{0.47\textwidth}}
+\toprule
+\textbf{Tecla} & \textbf{Modo} & \textbf{Efecto de cada pulsación}\\
+\midrule
+\endhead
+\tecla{G} & Traslación &
+\tecla{+} o \tecla{-} cambia 0.18 unidades en el eje activo.\\
+\tecla{R} & Rotación &
+\tecla{+} o \tecla{-} cambia $5^\circ$ en el eje activo.\\
+\tecla{S} & Escala &
+\tecla{+} multiplica la escala del eje por 1.08 y \tecla{-} la divide
+entre 1.08. La escala mínima permitida es 0.01.\\
+\tecla{X} & Eje X &
+Las siguientes transformaciones afectan el ancho o dirección X.\\
+\tecla{Y} & Eje Y &
+Las siguientes transformaciones afectan la altura o dirección Y.\\
+\tecla{Z} & Eje Z &
+Las siguientes transformaciones afectan la profundidad o dirección Z.\\
+\bottomrule
+\end{longtable}
+
+\subsubsection{Ejemplos}
+
+\begin{itemize}
+    \item Mover hacia la derecha: seleccionar, \tecla{G}, \tecla{X},
+    \tecla{+}.
+    \item Subir: seleccionar, \tecla{G}, \tecla{Y}, \tecla{+}.
+    \item Girar horizontalmente: seleccionar, \tecla{R}, \tecla{Y} y
+    pulsar varias veces \tecla{+} o \tecla{-}.
+    \item Hacer más alto sin cambiar el ancho: seleccionar, \tecla{S},
+    \tecla{Y}, \tecla{+}.
+    \item Reducir profundidad: seleccionar, \tecla{S}, \tecla{Z},
+    \tecla{-}.
+\end{itemize}
+
+\subsection{Cámara y navegación}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.31\textwidth}
+                  >{\raggedright\arraybackslash}p{0.59\textwidth}}
+\toprule
+\textbf{Control} & \textbf{Función}\\
+\midrule
+\endhead
+Arrastrar clic izquierdo &
+Gira la vista según el movimiento horizontal y vertical del ratón.\\
+Flechas izquierda/derecha &
+Giran la cámara $3^\circ$ horizontalmente.\\
+Flechas arriba/abajo &
+Giran la cámara $3^\circ$ verticalmente.\\
+\tecla{W} &
+Avanza la cámara 0.3 unidades.\\
+\tecla{A} / \tecla{D} &
+Mueve la cámara 0.3 unidades hacia la izquierda o derecha.\\
+\tecla{Q} / \tecla{E} &
+Baja o sube la cámara 0.3 unidades.\\
+Rueda del ratón &
+Acerca o aleja la cámara en pasos de 0.45 unidades.\\
+\bottomrule
+\end{longtable}
+
+La tecla \tecla{S} se reserva para escalar objetos; por ello, el movimiento
+hacia atrás se realiza con la rueda del ratón.
+
+\subsection{Visualización, material, textura e iluminación}
+
+\begin{longtable}{>{\centering\arraybackslash}p{0.16\textwidth}
+                  >{\raggedright\arraybackslash}p{0.74\textwidth}}
+\toprule
+\textbf{Control} & \textbf{Función}\\
+\midrule
+\endhead
+\tecla{M} &
+Cambia cíclicamente el objeto seleccionado entre modo sólido,
+wireframe y puntos. El wireframe permite revisar la triangulación.\\
+\tecla{C} &
+Aplica el siguiente material predefinido. Cambia los componentes ambiente,
+difuso, especular y el brillo.\\
+\tecla{N} &
+Activa o desactiva la textura del objeto seleccionado. Si no tiene una
+ruta asignada, usa \archivo{assets/textures/checker.ppm}.\\
+\tecla{L} &
+Activa o desactiva la iluminación de toda la escena.\\
+\tecla{H} &
+Muestra u oculta la ayuda superpuesta.\\
+\tecla{Espacio} &
+Activa o detiene la animación. El primer objeto gira alrededor del eje Y a
+$18^\circ$ por segundo.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Cargar modelos}
+
+La tecla \tecla{O} muestra en la consola la solicitud de una ruta. Se puede
+escribir la ruta de un archivo \archivo{ASC}, \archivo{OBJ},
+\archivo{PLY} ASCII o \archivo{STL}. Ejemplo:
+
+\begin{lstlisting}
+assets\models\shining_scan_high_detail.obj
+\end{lstlisting}
+
+La ventana de PowerShell debe permanecer abierta, porque la ruta se escribe
+en esa consola y no en un cuadro de diálogo gráfico.
+
+\subsection{Guardar, cargar y exportar}
+
+\begin{longtable}{>{\centering\arraybackslash}p{0.16\textwidth}
+                  >{\raggedright\arraybackslash}p{0.22\textwidth}
+                  >{\raggedright\arraybackslash}p{0.52\textwidth}}
+\toprule
+\textbf{Control} & \textbf{Acción} & \textbf{Resultado}\\
+\midrule
+\endhead
+\tecla{F2} & Guardar escena &
+Guarda objetos, transformaciones, materiales, modos, cámara, iluminación y
+animación en \archivo{scenes/escena\_demo.scene3d}.\\
+\tecla{F3} & Cargar escena &
+Reemplaza la escena actual por el contenido guardado y recupera la cámara
+y los estados generales.\\
+\tecla{F4} & Exportar seleccionado &
+Guarda un OBJ en \archivo{output/models/NombreDelObjeto.obj}. La
+transformación del objeto queda aplicada a los vértices exportados.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Operaciones booleanas}
+
+Las booleanas combinan dos objetos triangulados:
+
+\begin{longtable}{>{\centering\arraybackslash}p{0.16\textwidth}
+                  >{\raggedright\arraybackslash}p{0.23\textwidth}
+                  >{\raggedright\arraybackslash}p{0.51\textwidth}}
+\toprule
+\textbf{Control} & \textbf{Operación} & \textbf{Resultado}\\
+\midrule
+\endhead
+\tecla{F5} & Unión &
+Conserva el volumen ocupado por cualquiera de los dos objetos.\\
+\tecla{F6} & Intersección &
+Conserva solamente el volumen común a ambos objetos.\\
+\tecla{F7} & Diferencia &
+Resta el siguiente objeto al objeto seleccionado. El orden sí importa.\\
+\bottomrule
+\end{longtable}
+
+El primer operando es el objeto seleccionado. El segundo es el siguiente
+objeto en la lista de la escena; si el seleccionado es el último, se usa el
+primero. Para evitar resultados inesperados:
+
+\begin{enumerate}
+    \item seleccionar el primer objeto;
+    \item trasladar o escalar los objetos hasta que se superpongan;
+    \item usar \tecla{F5}, \tecla{F6} o \tecla{F7};
+    \item esperar a que aparezca el nuevo objeto de resultado.
+\end{enumerate}
+
+La función \funcion{booleanVoxelCSG(...)} voxeliza ambos sólidos a una
+resolución de 52 celdas en el eje mayor, aplica la operación lógica y
+extrae una nueva superficie. Es un CSG aproximado: una resolución limitada
+puede redondear bordes o eliminar detalles pequeños.
+
+\subsection{Resumen completo de controles}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.28\textwidth}
+                  >{\raggedright\arraybackslash}p{0.62\textwidth}}
+\toprule
+\textbf{Control} & \textbf{Acción}\\
+\midrule
+\endhead
+Clic izquierdo & Seleccionar objeto.\\
+Arrastrar clic izquierdo & Rotar la cámara.\\
+Clic derecho & Abrir el menú completo.\\
+\tecla{Tab} & Seleccionar el siguiente objeto.\\
+\tecla{1}, \tecla{2}, \tecla{3} & Crear cubo, esfera o cilindro.\\
+\tecla{O} & Cargar ASC, OBJ, PLY o STL escribiendo la ruta en consola.\\
+\tecla{G}, \tecla{R}, \tecla{S} & Elegir traslación, rotación o escala.\\
+\tecla{X}, \tecla{Y}, \tecla{Z} & Elegir el eje de transformación.\\
+\tecla{+}, \tecla{-} & Aplicar un paso positivo o negativo.\\
+\tecla{V} & Duplicar el seleccionado.\\
+\tecla{U} & Voltear el seleccionado $180^\circ$ alrededor de X.\\
+\tecla{Backspace}/\tecla{Supr} & Eliminar el seleccionado.\\
+\tecla{M} & Sólido, wireframe o puntos.\\
+\tecla{C} & Cambiar material.\\
+\tecla{N} & Activar o desactivar textura.\\
+\tecla{L} & Activar o desactivar iluminación.\\
+\tecla{H} & Mostrar u ocultar ayuda.\\
+\tecla{Espacio} & Activar o detener animación.\\
+\tecla{F2}/\tecla{F3} & Guardar o cargar escena.\\
+\tecla{F4} & Exportar el objeto seleccionado.\\
+\tecla{F5}/\tecla{F6}/\tecla{F7} &
+Unión, intersección o diferencia.\\
+\tecla{F8} o botón \textbf{DETALLE CABELLO} &
+Reconstruir las capturas aplicando parámetros distintos a cuerpo y
+cabeza/cabello.\\
+\tecla{Esc} & Cerrar el programa.\\
+\bottomrule
+\end{longtable}
+
+\section{Funciones principales del código C++}
+
+\subsection{Entrada y control de la aplicación}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.32\textwidth}
+                  >{\raggedright\arraybackslash}p{0.58\textwidth}}
+\toprule
+\textbf{Función} & \textbf{Responsabilidad}\\
+\midrule
+\endhead
+\funcion{main()} &
+Crea una instancia de \funcion{EditorApp} y comienza la ejecución.\\
+\funcion{EditorApp::run()} &
+Configura FreeGLUT, crea la ventana, registra los callbacks, inicializa el
+renderizador y entra al bucle principal.\\
+\funcion{EditorApp::initialize()} &
+Procesa \archivo{--model}, \archivo{--scene} y \archivo{--scan-dir}. Si no
+hay argumento, crea la demostración.\\
+\funcion{EditorApp::createMenu()} &
+Construye el menú contextual que se abre con clic derecho.\\
+\funcion{EditorApp::keyboard()} &
+Interpreta teclas normales: creación, edición, apariencia, cámara y
+animación.\\
+\funcion{EditorApp::special()} &
+Interpreta flechas y teclas F2--F8.\\
+\funcion{EditorApp::mouse()} &
+Distingue entre clic de selección y comienzo o fin de arrastre.\\
+\funcion{EditorApp::motion()} &
+Rota la cámara mientras se arrastra el ratón.\\
+\funcion{EditorApp::wheel()} &
+Acerca o aleja la cámara.\\
+\funcion{EditorApp::idle()} &
+Actualiza la animación y solicita el siguiente redibujado.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Escena y objetos}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.35\textwidth}
+                  >{\raggedright\arraybackslash}p{0.55\textwidth}}
+\toprule
+\textbf{Función o estructura} & \textbf{Responsabilidad}\\
+\midrule
+\endhead
+\funcion{SceneObject} &
+Agrupa identificador, nombre, malla, transformación, material, modo de
+dibujo, textura y visibilidad.\\
+\funcion{Scene::addMesh()} &
+Agrega una malla a la escena, calcula su ajuste de tamaño si corresponde y
+la selecciona.\\
+\funcion{Scene::addPrimitive()} &
+Crea un cubo, esfera o cilindro mediante las funciones de
+\archivo{Mesh.cpp}.\\
+\funcion{Scene::selected()} &
+Devuelve el objeto activo sobre el cual operan los controles.\\
+\funcion{Scene::selectNext()} &
+Avanza la selección cuando se presiona \tecla{Tab}.\\
+\funcion{Scene::duplicateSelected()} &
+Crea una copia del objeto activo.\\
+\funcion{Scene::deleteSelected()} &
+Elimina el objeto activo y corrige el índice de selección.\\
+\funcion{EditorApp::applyTransform()} &
+Modifica posición, rotación o escala del objeto según el modo, eje y signo
+actuales.\\
+\funcion{Transform::matrix()} &
+Combina traslación, rotación y escala en una matriz homogénea de modelo.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Malla, archivos y reconstrucción}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.35\textwidth}
+                  >{\raggedright\arraybackslash}p{0.55\textwidth}}
+\toprule
+\textbf{Función} & \textbf{Responsabilidad}\\
+\midrule
+\endhead
+\funcion{ModelIO::load()} &
+Detecta la extensión y dirige la lectura a ASC, OBJ, PLY o STL.\\
+\funcion{ModelIO::saveOBJ()} &
+Exporta posiciones, normales, UV e índices triangulares en OBJ. Puede
+aplicar la matriz de transformación del objeto.\\
+\funcion{ModelIO::savePLY()} &
+Exporta la malla en formato PLY.\\
+\funcion{Mesh::updateBounds()} &
+Calcula la caja envolvente a partir de todos los vértices.\\
+\funcion{Mesh::recomputeNormals()} &
+Calcula la normal geométrica de cada triángulo, la acumula en sus vértices
+y normaliza el resultado.\\
+\funcion{Mesh::generatePlanarUVs()} &
+Genera coordenadas UV planas para poder mostrar una textura.\\
+\funcion{reconstructRGE()} &
+Registra, filtra y triangula las capturas usando su tabla de píxeles. Es el
+método principal del proyecto.\\
+\funcion{reconstructASC()} &
+Registra puntos ASC, los agrupa en vóxeles y extrae una superficie. Es el
+método alternativo.\\
+\funcion{booleanVoxelCSG()} &
+Convierte dos objetos a volúmenes voxelizados y calcula unión,
+intersección o diferencia.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Cámara, selección y renderizado}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.35\textwidth}
+                  >{\raggedright\arraybackslash}p{0.55\textwidth}}
+\toprule
+\textbf{Función} & \textbf{Responsabilidad}\\
+\midrule
+\endhead
+\funcion{Camera::forward()}, \funcion{right()}, \funcion{up()} &
+Calculan los ejes locales de la cámara a partir de yaw y pitch.\\
+\funcion{Camera::moveForward()}, \funcion{moveRight()},
+\funcion{moveUp()} &
+Cambian la posición de la cámara.\\
+\funcion{Camera::rotate()} &
+Modifica yaw y pitch y restringe la inclinación vertical.\\
+\funcion{Camera::rayDirection()} &
+Convierte una posición del ratón en un rayo tridimensional para la
+selección.\\
+\funcion{EditorApp::selectAt()} &
+Prueba el rayo contra la caja de cada objeto y selecciona el impacto más
+cercano.\\
+\funcion{Renderer::initialize()} &
+Configura profundidad, suavizado, color de fondo y estados de OpenGL.\\
+\funcion{Renderer::draw()} &
+Dibuja cámara, luz, cuadrícula, objetos, selección, gizmo y panel.\\
+\funcion{Renderer::drawObject()} &
+Aplica la matriz, material, textura y modo de dibujo de cada objeto.\\
+\funcion{Renderer::setupLighting()} &
+Configura las componentes ambiente, difusa y especular de la iluminación.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Persistencia}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.35\textwidth}
+                  >{\raggedright\arraybackslash}p{0.55\textwidth}}
+\toprule
+\textbf{Función} & \textbf{Responsabilidad}\\
+\midrule
+\endhead
+\funcion{SceneIO::save()} &
+Guarda la escena, sus recursos y el estado de la vista en
+\archivo{.scene3d}.\\
+\funcion{SceneIO::load()} &
+Reconstruye la escena desde el archivo, carga las mallas asociadas y
+restaura la cámara.\\
+\funcion{EditorApp::saveScene()} &
+Crea la carpeta necesaria y llama a \funcion{SceneIO::save()}.\\
+\funcion{EditorApp::loadScene()} &
+Llama a \funcion{SceneIO::load()} y aplica el estado recuperado.\\
+\funcion{EditorApp::exportSelected()} &
+Guarda solamente el objeto activo en la carpeta
+\archivo{output/models}.\\
+\bottomrule
+\end{longtable}
+
+\section{Flujo de trabajo recomendado}
+
+\begin{enumerate}
+    \item Copiar las 37 capturas RGE a
+    \archivo{assets/raw\_scans}.
+    \item Ejecutar primero la reconstrucción rápida con
+    \archivo{--stride 4}, \archivo{--max-edge 4},
+    \archivo{--crop-radius 42} y \archivo{--center-z 386}.
+    \item Abrir el editor con \archivo{run\_demo.ps1}.
+    \item Cargar el OBJ con \tecla{O} si no aparece automáticamente.
+    \item Presionar \tecla{M} hasta llegar a wireframe y revisar si existen
+    agujeros o triángulos que unan zonas separadas.
+    \item Volver al modo sólido con \tecla{M}.
+    \item Usar \tecla{G}, \tecla{R} y \tecla{S} para colocar el modelo.
+    \item Cambiar el material con \tecla{C} y probar textura e iluminación
+    con \tecla{N} y \tecla{L}.
+    \item Guardar el proyecto con \tecla{F2}.
+    \item Exportar el objeto final con \tecla{F4}.
+    \item Si se necesita más detalle, generar la versión con
+    \archivo{--stride 2} y cargarla al final.
+\end{enumerate}
+
+\section{Problemas frecuentes y soluciones}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.34\textwidth}
+                  >{\raggedright\arraybackslash}p{0.56\textwidth}}
+\toprule
+\textbf{Problema} & \textbf{Causa probable y solución}\\
+\midrule
+\endhead
+La malla no se parece al objeto escaneado. &
+Se usaron capturas ASC sin registro o matrices incorrectas. Usar los RGE
+originales, comprobar que estén las 37 capturas y reconstruir con
+\funcion{reconstructRGE()}.\\
+Aparece gran parte de la mesa del escáner. &
+El recorte está desactivado o es demasiado grande. Probar
+\archivo{--crop-radius 42 --center-z 386}; reducir poco a poco el radio si
+todavía queda fondo.\\
+Faltan partes del objeto. &
+El radio de recorte es demasiado pequeño, \archivo{--max-edge} es muy
+bajo o \archivo{--stride} es muy alto. Cambiar un parámetro por vez.\\
+Hay triángulos largos entre partes separadas. &
+Reducir \archivo{--max-edge}. En la versión detallada se recomienda
+aproximadamente 2.2 mm.\\
+La superficie tiene muy poco detalle. &
+Reducir \archivo{--stride} de 4 a 2. Esto aumenta mucho la cantidad de
+vértices y caras.\\
+El reconstructor consume demasiada memoria. &
+Aumentar \archivo{--stride}. En el método ASC, aumentar
+\archivo{--voxel}.\\
+El objeto no se mueve. &
+Seleccionarlo, elegir \tecla{G}, indicar \tecla{X}, \tecla{Y} o
+\tecla{Z} y después pulsar \tecla{+} o \tecla{-}.\\
+El objeto no rota. &
+Seleccionarlo, pulsar \tecla{R}, elegir un eje y aplicar
+\tecla{+}/\tecla{-}. Arrastrar el ratón rota la cámara, no el objeto.\\
+El objeto aparece al revés. &
+Pulsar \tecla{U} para voltearlo $180^\circ$ alrededor de X. Al reconstruir,
+usar \archivo{--rotate-x 180}.\\
+La tecla O parece no hacer nada. &
+Mirar la consola de PowerShell: allí se solicita la ruta del modelo.\\
+La booleana produce una malla vacía. &
+En intersección, los objetos deben superponerse. En diferencia, revisar el
+orden: seleccionado menos siguiente. Ambos deben ser mallas trianguladas.\\
+La textura no aparece. &
+Seleccionar el objeto, pulsar \tecla{N} y comprobar que exista
+\archivo{assets/textures/checker.ppm}.\\
+El modelo está demasiado cerca o lejos. &
+Usar la rueda del ratón. También se puede escalar el objeto con
+\tecla{S}.\\
+\bottomrule
+\end{longtable}
+
+\section{Lista de comprobación para una demostración}
+
+\begin{enumerate}
+    \item Mostrar la malla sólida reconstruida.
+    \item Pulsar \tecla{M} para enseñar su topología en wireframe.
+    \item Seleccionar distintos objetos con clic y \tecla{Tab}.
+    \item Trasladar un objeto con \tecla{G}, eje y \tecla{+}/\tecla{-}.
+    \item Rotarlo con \tecla{R}.
+    \item Escalarlo con \tecla{S}.
+    \item Cambiar material, textura e iluminación.
+    \item Crear una primitiva con \tecla{1}, \tecla{2} o \tecla{3}.
+    \item Superponer dos objetos y mostrar una operación booleana.
+    \item Guardar con \tecla{F2} y exportar con \tecla{F4}.
+    \item Explicar que la reconstrucción usa las matrices RGE y la vecindad
+    real de píxeles, no solamente la proximidad entre puntos.
+\end{enumerate}
+
+\section{Glosario breve}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.24\textwidth}
+                  >{\raggedright\arraybackslash}p{0.66\textwidth}}
+\toprule
+\textbf{Término} & \textbf{Significado}\\
+\midrule
+\endhead
+ASC &
+Archivo de texto con posiciones y normales de una captura.\\
+RGE &
+Archivo del escáner que incluye puntos, normales, matriz de registro y
+coordenadas de píxel.\\
+Registro &
+Alineación de varias capturas dentro de un sistema común.\\
+Vértice &
+Punto de una malla con posición y otros atributos.\\
+Normal &
+Vector perpendicular utilizado para orientar caras e iluminar la
+superficie.\\
+Triángulo o cara &
+Superficie definida por tres índices de vértices.\\
+UV &
+Coordenadas bidimensionales usadas para colocar una textura.\\
+Wireframe &
+Modo que dibuja las aristas y permite inspeccionar la triangulación.\\
+Vóxel &
+Celda cúbica de una cuadrícula tridimensional.\\
+CSG &
+Geometría sólida constructiva: unión, intersección y diferencia.\\
+Gizmo &
+Referencia visual de los ejes X, Y y Z.\\
+Matriz de modelo &
+Matriz homogénea que combina posición, rotación y escala de un objeto.\\
+\bottomrule
+\end{longtable}
+
+\vfill
+\begin{center}
+\textcolor{grisoscuro}{Fin del manual.}
+\end{center}
+
+\end{document}

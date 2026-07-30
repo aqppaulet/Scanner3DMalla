@@ -46,6 +46,7 @@ private:
     void loadScene();
     void exportSelected();
     void performBoolean(BooleanOperation operation);
+    void executeUiAction(UiAction action);
     void applyTransform(float sign);
     void selectAt(int x,int y);
     void setStatus(std::string message);
@@ -68,4 +69,3 @@ private:
 };
 
 } // namespace scan3d
-
